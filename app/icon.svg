@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#5b8cff"/>
+    </linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="0.5" cy="0.42" r="0.85">
+      <stop offset="0" stop-color="#1b1440"/>
+      <stop offset="1" stop-color="#0a0a18"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="104" fill="url(#bg)"/>
+  <!-- cat ears -->
+  <path d="M152 196 L168 78 L252 146" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M360 196 L344 78 L260 146" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- face forming the Q ring -->
+  <circle cx="256" cy="278" r="142" fill="none" stroke="url(#g)" stroke-width="34"/>
+  <!-- orbit tail sweeping into a swap arrow -->
+  <path d="M96 348 A196 196 0 0 0 424 404" fill="none" stroke="url(#c)" stroke-width="26" stroke-linecap="round"/>
+  <path d="M424 404 L368 412 L404 362 Z" fill="url(#c)"/>
+  <!-- Q tail slash -->
+  <path d="M330 378 L414 456" stroke="url(#g)" stroke-width="34" stroke-linecap="round"/>
+  <!-- NFT gem on the forehead -->
+  <polygon points="256,176 288,208 256,252 224,208" fill="url(#c)"/>
+  <polygon points="256,176 288,208 224,208" fill="#a5f3fc" opacity="0.85"/>
+  <!-- eyes -->
+  <circle cx="204" cy="300" r="17" fill="#22d3ee"/>
+  <circle cx="308" cy="300" r="17" fill="#22d3ee"/>
+  <!-- nose -->
+  <path d="M244 338 Q256 348 268 338" fill="none" stroke="#a5f3fc" stroke-width="9" stroke-linecap="round"/>
+  <!-- electron dot on the ear tip -->
+  <circle cx="352" cy="66" r="19" fill="#22d3ee"/>
+  <circle cx="352" cy="66" r="9" fill="#ecfeff"/>
+</svg>

@@ -28,9 +28,8 @@ export function Header() {
       </div>
       <header className="header">
         <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden>
-            ◉
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="" className="brand-logo" width={38} height={38} />
           QIMISYU
         </Link>
         <nav className="nav">

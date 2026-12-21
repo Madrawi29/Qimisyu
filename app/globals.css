@@ -43,9 +43,9 @@ h2 { margin: 0 0 8px; }
   position: sticky; top: 0; z-index: 20;
   background: rgba(7, 8, 18, 0.85); backdrop-filter: blur(10px);
 }
-.brand { font-weight: 800; letter-spacing: 0.14em; color: var(--text); font-size: 1.15rem; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.14em; color: var(--text); font-size: 1.15rem; }
 .brand:hover { text-decoration: none; }
-.brand-mark { color: var(--accent-2); margin-right: 8px; }
+.brand-logo { border-radius: 10px; display: block; }
 .nav { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
 .nav-link { color: var(--muted); padding: 8px 14px; border-radius: 999px; font-weight: 600; }
 .nav-link:hover { color: var(--text); text-decoration: none; background: var(--surface); }
