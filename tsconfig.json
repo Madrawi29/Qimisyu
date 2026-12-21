@@ -30,7 +30,12 @@
     "target": "ES2022"
   },
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "scripts",
+    "ignition",
+    "contracts",
+    "artifacts",
+    "cache"
   ],
   "include": [
     "next-env.d.ts",
