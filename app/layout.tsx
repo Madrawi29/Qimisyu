@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Header } from "@/components/Header";
+import { SecurityGate } from "@/components/SecurityGate";
 import { WalletProvider } from "@/lib/wallet";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <WalletProvider>
+          <SecurityGate>
           <Header />
           <main className="main">{children}</main>
           <footer className="footer">
@@ -44,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </a>
             .
           </footer>
+          </SecurityGate>
         </WalletProvider>
       </body>
     </html>
