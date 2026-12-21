@@ -1,0 +1,71 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL, shortAddress } from "@/lib/config";
+import { useWallet } from "@/lib/wallet";
+
+const NAV = [
+  { href: "/", label: "Home" },
+  { href: "/launchpad", label: "Launchpad" },
+  { href: "/marketplace", label: "Marketplace" },
+  { href: "/swap", label: "Swap" },
+  { href: "/profile", label: "Profile" },
+];
+
+export function Header() {
+  const pathname = usePathname();
+  const { address, onQms, connecting, connect, switchToQms, balances } = useWallet();
+
+  return (
+    <>
+      <div className="topbar">
+        <span>
+          QMS Testnet · test tokens have no value
+          {!NFT_CONTRACTS_DEPLOYED && " · NFT data is a labelled demo until contracts are deployed"}
+          {" · swap & balances are live via QWAP"}
+        </span>
+      </div>
+      <header className="header">
+        <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden>
+            ◉
+          </span>
+          QIMISYU
+        </Link>
+        <nav className="nav">
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={pathname === item.href ? "nav-link active" : "nav-link"}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="header-actions">
+          <a className="btn btn-ghost" href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">
+            Get Test QMS
+          </a>
+          {address ? (
+            onQms ? (
+              <span className="wallet-chip" title={address}>
+                {shortAddress(address)}
+                {balances && <span className="wallet-balance">{Number(balances.qms).toFixed(3)} QMS</span>}
+              </span>
+            ) : (
+              <button className="btn btn-warn" onClick={() => void switchToQms()}>
+                Switch to QMS Testnet
+              </button>
+            )
+          ) : (
+            <button className="btn btn-primary" onClick={() => void connect()} disabled={connecting}>
+              {connecting ? "Connecting…" : "Connect Wallet"}
+            </button>
+          )}
+        </div>
+      </header>
+    </>
+  );
+}

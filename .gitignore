@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env
+.env.local
+.env.deploy
+contracts/artifacts/
+deployments/
+*.log
+# Hardhat
+artifacts/
+cache/
+ignition/deployments/chain-31337/
+*.tsbuildinfo

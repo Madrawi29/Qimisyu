@@ -1,0 +1,38 @@
+{
+  "dependencies": {
+    "next": "16.2.4",
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "solc": "0.8.34",
+    "viem": "2.48.7"
+  },
+  "description": "QIMISYU — the quantum-ready NFT marketplace on QMS Testnet. Launchpad, marketplace and QWAP-powered swap.",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
+    "@types/node": "25.6.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "hardhat": "3.25.0",
+    "tsx": "4.21.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "name": "qimisyu",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "check": "tsc --noEmit",
+    "compile": "tsx scripts/compile.ts",
+    "hardhat:compile": "hardhat compile",
+    "deploy:local": "hardhat ignition deploy ignition/modules/Qimisyu.ts",
+    "deploy:qms": "node scripts/run-with-deploy-env.mjs npx hardhat ignition deploy ignition/modules/Qimisyu.ts --network qmsTestnet",
+    "post-deploy:qms": "node scripts/run-with-deploy-env.mjs npx tsx scripts/post-deploy.ts",
+    "deploy:qms:viem": "node scripts/run-with-deploy-env.mjs npx tsx scripts/deploy.ts"
+  },
+  "version": "0.1.0",
+  "type": "module"
+}
