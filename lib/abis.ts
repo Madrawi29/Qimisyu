@@ -119,6 +119,22 @@ export const erc20Abi = [
 
 /** Subset of QimisyuCollection the UI calls (full ABI in contracts/artifacts). */
 export const qimisyuCollectionAbi = [
+  {
+    type: "constructor",
+    inputs: [
+      { name: "name_", type: "string" },
+      { name: "symbol_", type: "string" },
+      { name: "maxSupply_", type: "uint256" },
+      { name: "mintPrice_", type: "uint256" },
+      { name: "maxPerWallet_", type: "uint256" },
+      { name: "royaltyReceiver_", type: "address" },
+      { name: "royaltyBps_", type: "uint256" },
+      { name: "treasury_", type: "address" },
+    ],
+    stateMutability: "nonpayable",
+  },
+  { type: "function", name: "setPhase", inputs: [{ name: "phase_", type: "uint8" }], outputs: [], stateMutability: "nonpayable" },
+  { type: "function", name: "setBaseURI", inputs: [{ name: "baseURI_", type: "string" }], outputs: [], stateMutability: "nonpayable" },
   { type: "function", name: "totalMinted", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   { type: "function", name: "maxSupply", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   { type: "function", name: "mintPrice", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },

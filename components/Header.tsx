@@ -8,6 +8,7 @@ import { useWallet } from "@/lib/wallet";
 const NAV = [
   { href: "/", label: "Home" },
   { href: "/launchpad", label: "Launchpad" },
+  { href: "/launch", label: "Launch" },
   { href: "/marketplace", label: "Marketplace" },
   { href: "/swap", label: "Swap" },
   { href: "/profile", label: "Profile" },
