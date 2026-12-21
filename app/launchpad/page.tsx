@@ -1,5 +1,6 @@
 "use client";
 
+import { TxLinks, type TxEntry } from "@/components/TxLinks";
 import { useCallback, useEffect, useState } from "react";
 import { formatEther } from "viem";
 import { NftArt } from "@/components/NftArt";
@@ -9,7 +10,6 @@ import {
   NFT_CONTRACTS_DEPLOYED,
   QIMISYU_CONTRACTS,
   explorerAddressUrl,
-  explorerTxUrl,
   publicClient,
 } from "@/lib/config";
 import { DEMO_STATS } from "@/lib/demo";
@@ -32,6 +32,7 @@ export default function LaunchpadPage() {
   const [quantity, setQuantity] = useState(1);
   const [qmsPrice, setQmsPrice] = useState<number | undefined>();
   const [status, setStatus] = useState<string | undefined>();
+  const [txs, setTxs] = useState<TxEntry[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -84,14 +85,15 @@ export default function LaunchpadPage() {
         args: [BigInt(quantity), []],
         value: live.mintPriceWei * BigInt(quantity),
       } as never);
-      setStatus(`Mint submitted: ${hash}`);
+      setTxs([{ label: "Mint transaction", hash }]);
+      setStatus("Mint submitted — waiting for confirmation…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       setStatus(`Mint confirmed in block ${receipt.blockNumber}. Waiting for PQ finality…`);
       const finalized = await waitForFinalized(receipt.blockNumber);
       setStatus(
         finalized
-          ? `Mint finalized ✓ — view it on QMSScan: ${explorerTxUrl(hash)}`
-          : `Mint confirmed — view it on QMSScan: ${explorerTxUrl(hash)}`,
+          ? "Mint finalized ✓"
+          : "Mint confirmed.",
       );
       await loadLive();
       await refreshBalances();
@@ -202,6 +204,7 @@ export default function LaunchpadPage() {
           </div>
 
           {status && <p className="notice notice-ok" style={{ marginTop: 14 }}>{status}</p>}
+          <TxLinks txs={txs} />
           {error && <p className="notice notice-error" style={{ marginTop: 14 }}>{error}</p>}
 
           {collection && (

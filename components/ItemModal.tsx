@@ -16,7 +16,7 @@ import { NftArt } from "./NftArt";
 
 type TxState =
   | { kind: "idle" }
-  | { kind: "pending"; label: string }
+  | { kind: "pending"; label: string; hash?: string }
   | { kind: "done"; label: string; hash: string; finalized: boolean | null }
   | { kind: "error"; message: string };
 
@@ -33,6 +33,7 @@ export function ItemModal({
   const [offerQms, setOfferQms] = useState("");
   const [listQms, setListQms] = useState("");
   const [tx, setTx] = useState<TxState>({ kind: "idle" });
+  const [approveHash, setApproveHash] = useState<string>();
 
   const feePct = GENESIS.marketplaceFeeBps / 100;
   const royaltyPct = GENESIS.royaltyBps / 100;
@@ -41,6 +42,7 @@ export function ItemModal({
     setTx({ kind: "pending", label });
     try {
       const hash = await fn();
+      setTx({ kind: "pending", label, hash });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       setTx({ kind: "done", label, hash, finalized: null });
       const finalized = await waitForFinalized(receipt.blockNumber);
@@ -101,6 +103,7 @@ export function ItemModal({
         functionName: "setApprovalForAll",
         args: [marketplace, true],
       } as never);
+      setApproveHash(approveHash);
       await publicClient.waitForTransactionReceipt({ hash: approveHash });
     }
     return writeWithGasBuffer(walletClient, {
@@ -208,7 +211,26 @@ export function ItemModal({
               </div>
             )}
 
-            {tx.kind === "pending" && <p className="notice">{tx.label} pending… confirm in your wallet.</p>}
+            {tx.kind === "pending" && (
+              <p className="notice">
+                {tx.label} pending…{" "}
+                {tx.hash ? (
+                  <a href={explorerTxUrl(tx.hash)} target="_blank" rel="noreferrer">
+                    View on QMSScan
+                  </a>
+                ) : (
+                  "confirm in your wallet."
+                )}
+              </p>
+            )}
+            {approveHash && (
+              <p className="muted small">
+                🔗 Approval transaction:{" "}
+                <a href={explorerTxUrl(approveHash)} target="_blank" rel="noreferrer">
+                  View on QMSScan
+                </a>
+              </p>
+            )}
             {tx.kind === "error" && <p className="notice notice-error">{tx.message}</p>}
             {tx.kind === "done" && (
               <p className="notice notice-ok">

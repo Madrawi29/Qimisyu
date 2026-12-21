@@ -1,5 +1,6 @@
 "use client";
 
+import { TxLinks, type TxEntry } from "@/components/TxLinks";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
 import { erc20Abi, qwapRouterAbi } from "@/lib/abis";
@@ -8,7 +9,6 @@ import {
   QWAP_APP_URL,
   SWAP_TOKENS,
   explorerAddressUrl,
-  explorerTxUrl,
   publicClient,
   type SwapTokenSymbol,
 } from "@/lib/config";
@@ -27,6 +27,7 @@ export default function SwapPage() {
   const [quote, setQuote] = useState<Quote | undefined>();
   const [quoteError, setQuoteError] = useState<string | undefined>();
   const [status, setStatus] = useState<string | undefined>();
+  const [txs, setTxs] = useState<TxEntry[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
 
@@ -88,6 +89,7 @@ export default function SwapPage() {
             functionName: "approve",
             args: [QWAP.router, fresh.amountIn],
           } as never);
+          setTxs((prev) => [...prev, { label: `Approve ${from}`, hash: approveHash }]);
           await publicClient.waitForTransactionReceipt({ hash: approveHash });
         }
       }
@@ -119,14 +121,15 @@ export default function SwapPage() {
         } as never);
       }
 
-      setStatus(`Swap submitted: ${hash}`);
+      setTxs((prev) => [...prev, { label: "Swap transaction", hash }]);
+      setStatus("Swap submitted — waiting for confirmation…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       setStatus(`Swap confirmed in block ${receipt.blockNumber}. Waiting for PQ finality…`);
       const finalized = await waitForFinalized(receipt.blockNumber);
       setStatus(
         finalized
-          ? `Swap finalized ✓ — ${explorerTxUrl(hash)}`
-          : `Swap confirmed — ${explorerTxUrl(hash)}`,
+          ? "Swap finalized ✓"
+          : "Swap confirmed.",
       );
       await refreshBalances();
       await refreshQuote();
@@ -278,6 +281,7 @@ export default function SwapPage() {
         )}
 
         {status && <p className="notice notice-ok" style={{ marginTop: 14 }}>{status}</p>}
+        <TxLinks txs={txs} />
         {error && <p className="notice notice-error" style={{ marginTop: 14 }}>{error}</p>}
       </div>
 

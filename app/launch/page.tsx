@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { parseEther, type Address } from "viem";
+import { TxLinks, type TxEntry } from "@/components/TxLinks";
 import { useWallet, writeWithGasBuffer } from "@/lib/wallet";
-import { explorerAddressUrl, explorerTxUrl, publicClient } from "@/lib/config";
+import { explorerAddressUrl, publicClient } from "@/lib/config";
 import { qimisyuCollectionAbi } from "@/lib/abis";
 import { QIMISYU_COLLECTION_BYTECODE } from "@/lib/collectionBytecode";
 
@@ -29,6 +30,7 @@ export default function LaunchPage() {
   const [openPublic, setOpenPublic] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string>();
+  const [txs, setTxs] = useState<TxEntry[]>([]);
   const [error, setError] = useState<string>();
   const [launched, setLaunched] = useState<LaunchedCollection[]>([]);
 
@@ -81,6 +83,7 @@ export default function LaunchPage() {
           address,
         ],
       });
+      setTxs([{ label: "Deploy collection", hash }]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       const contractAddress = receipt.contractAddress;
       if (!contractAddress) throw new Error("Deploy confirmed but no contract address returned.");
@@ -93,6 +96,7 @@ export default function LaunchPage() {
           functionName: "setBaseURI",
           args: [baseUri.trim()],
         });
+        setTxs((prev) => [...prev, { label: "Set metadata URI", hash: uriHash }]);
         await publicClient.waitForTransactionReceipt({ hash: uriHash });
       }
       if (openPublic) {
@@ -102,6 +106,7 @@ export default function LaunchPage() {
           functionName: "setPhase",
           args: [2],
         });
+        setTxs((prev) => [...prev, { label: "Open public mint", hash: phaseHash }]);
         await publicClient.waitForTransactionReceipt({ hash: phaseHash });
       }
 
@@ -121,7 +126,7 @@ export default function LaunchPage() {
       }
       setStatus(
         `🎉 ${entry.name} (${entry.symbol}) is live${openPublic ? " and public mint is open" : " (mint closed — open it when ready)"}. ` +
-          `You are the owner: royalties and mint proceeds go to your wallet. Deploy tx: ${explorerTxUrl(hash)}`,
+          `You are the owner: royalties and mint proceeds go to your wallet.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Launch failed.");
@@ -194,6 +199,7 @@ export default function LaunchPage() {
           </button>
         )}
         {status && <p className="muted">{status}</p>}
+        <TxLinks txs={txs} />
         {error && <p className="error">{error}</p>}
       </div>
 
