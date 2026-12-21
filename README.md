@@ -214,3 +214,9 @@ and update the two env addresses (and re-verify QWAP addresses in
   independent audit, a metadata/IPFS pinning setup, and an indexer.
 - Fees are transparent in the UI before confirmation: 2% marketplace fee +
   creator royalty, remainder to the seller.
+- The entry security gate is a built-in browser check by default. For real
+  Cloudflare Turnstile, create a free widget at dash.cloudflare.com >
+  Turnstile for this hostname, then set **both** `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+  (public) and `TURNSTILE_SECRET_KEY` (server-only) in Vercel and redeploy.
+  Tokens are validated server-side via `/api/turnstile`; setting only the
+  site key fails closed, so add the secret key at the same time.

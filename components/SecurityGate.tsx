@@ -8,7 +8,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  *
  * - If NEXT_PUBLIC_TURNSTILE_SITE_KEY is set (free site key from the owner's
  *   Cloudflare dashboard, Turnstile), the real Cloudflare Turnstile widget
- *   is used.
+ *   is used and its token is validated server-side via /api/turnstile
+ *   (which needs TURNSTILE_SECRET_KEY in the server environment). The
+ *   browser callback alone is never trusted.
  * - Otherwise a built-in browser check runs (JS execution, webdriver flag,
  *   canvas, timing). It stops naive bots/scrapers, but it is NOT Cloudflare;
  *   set the Turnstile key for the real thing.
@@ -58,8 +60,23 @@ export function SecurityGate({ children }: { children: ReactNode }) {
           window.turnstile.render(widgetRef.current, {
             sitekey: TURNSTILE_SITE_KEY,
             theme: "dark",
-            callback: () => pass(),
+            callback: (token: string) => {
+              fetch("/api/turnstile", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ token }),
+              })
+                .then(async (res) => {
+                  const data = (await res.json().catch(() => null)) as {
+                    success?: boolean;
+                  } | null;
+                  if (res.ok && data?.success === true) pass();
+                  else setPhase("failed");
+                })
+                .catch(() => setPhase("failed"));
+            },
             "error-callback": () => setPhase("failed"),
+            "expired-callback": () => setPhase("failed"),
           });
         }
       };
