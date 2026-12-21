@@ -13,7 +13,7 @@ import {
   publicClient,
 } from "@/lib/config";
 import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
-import { getQmsPriceUsdc } from "@/lib/qwap";
+import { getQmsPriceUsdc } from "@/lib/amm";
 import { useWallet } from "@/lib/wallet";
 
 export default function ProfilePage() {
@@ -67,7 +67,7 @@ export default function ProfilePage() {
         <p className="eyebrow">Profile</p>
         <h1>Connect your wallet.</h1>
         <p>
-          Your QMS, test USDC and test USDT balances are read live from QMS Testnet. Use a throwaway
+          Your QMS, tUSDC and tUSDT balances are read live from QMS Testnet. Use a throwaway
           testnet account — never a wallet holding real funds.
         </p>
         <div className="hero-actions">
@@ -118,19 +118,19 @@ export default function ProfilePage() {
           <div className="value">{balances ? Number(balances.qms).toFixed(4) : "…"}</div>
           <div className="sub">
             {balances && qmsPrice !== undefined
-              ? `≈ $${(Number(balances.qms) * qmsPrice).toFixed(2)} via QWAP`
+              ? `≈ $${(Number(balances.qms) * qmsPrice).toFixed(2)} in tUSDC (QIMISYU AMM)`
               : "Native gas token"}
           </div>
         </div>
         <div className="stat">
-          <div className="label">Test USDC (live)</div>
+          <div className="label">tUSDC (live)</div>
           <div className="value">{balances ? Number(balances.usdc).toFixed(4) : "…"}</div>
-          <div className="sub">QWAP test stablecoin</div>
+          <div className="sub">Qimisyu test stablecoin</div>
         </div>
         <div className="stat">
-          <div className="label">Test USDT (live)</div>
+          <div className="label">tUSDT (live)</div>
           <div className="value">{balances ? Number(balances.usdt).toFixed(4) : "…"}</div>
-          <div className="sub">QWAP test stablecoin</div>
+          <div className="sub">Qimisyu test stablecoin</div>
         </div>
         <div className="stat">
           <div className="label">Genesis NFTs {NFT_CONTRACTS_DEPLOYED ? "(live)" : "(demo)"}</div>

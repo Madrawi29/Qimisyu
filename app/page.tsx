@@ -6,7 +6,7 @@ import { ItemModal } from "@/components/ItemModal";
 import { NftCard } from "@/components/NftCard";
 import { GENESIS, NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL } from "@/lib/config";
 import { DEMO_NFTS, DEMO_STATS, type DemoNft } from "@/lib/demo";
-import { getQmsPriceUsdc } from "@/lib/qwap";
+import { getQmsPriceUsdc } from "@/lib/amm";
 
 export default function HomePage() {
   const [qmsPrice, setQmsPrice] = useState<number | undefined>();
@@ -30,7 +30,7 @@ export default function HomePage() {
         <h1>The quantum-ready NFT marketplace on QMS.</h1>
         <p>
           Launch collections, mint, and trade NFTs with provenance anchored by QMS post-quantum
-          consensus and finality — and swap QMS, test USDC and test USDT in the same app via QWAP.
+          consensus and finality — and swap QMS, tUSDC and tUSDT in QIMISYU's own AMM.
           Honest by design: accounts still use standard Ethereum signatures today, so QIMISYU is
           quantum-ready, not quantum-proof marketing.
         </p>
@@ -42,18 +42,18 @@ export default function HomePage() {
             Explore marketplace
           </Link>
           <Link className="btn btn-ghost" href="/swap">
-            Swap on QWAP
+            Swap
           </Link>
         </div>
       </section>
 
       <section className="stats" aria-label="Market statistics">
         <div className="stat">
-          <div className="label">QMS price (live, QWAP)</div>
+          <div className="label">QMS price (live, QIMISYU AMM)</div>
           <div className="value">
             {qmsPrice !== undefined ? `$${qmsPrice.toFixed(4)}` : priceError ? "Unavailable" : "Loading…"}
           </div>
-          <div className="sub">1 QMS in test USDC, quoted on-chain</div>
+          <div className="sub">1 QMS in tUSDC, quoted on-chain</div>
         </div>
         <div className="stat">
           <div className="label">Genesis floor {NFT_CONTRACTS_DEPLOYED ? "" : "(demo)"}</div>
@@ -61,7 +61,7 @@ export default function HomePage() {
           <div className="sub">
             {qmsPrice !== undefined
               ? `≈ $${(DEMO_STATS.floorQms * qmsPrice).toFixed(2)}`
-              : "USDC estimate loading"}
+              : "tUSDC estimate loading"}
           </div>
         </div>
         <div className="stat">
@@ -82,7 +82,7 @@ export default function HomePage() {
         <p className="notice">
           Testnet preview: QIMISYU NFT contracts are not deployed yet, so collection items below are
           labelled demo data. The QMS price, wallet balances and the Swap page are already live
-          against QWAP. Need gas?{" "}
+          against the QIMISYU AMM. Need gas?{" "}
           <a href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">
             Get free test QMS from the faucet
           </a>

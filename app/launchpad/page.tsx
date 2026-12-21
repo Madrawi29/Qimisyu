@@ -13,7 +13,7 @@ import {
   publicClient,
 } from "@/lib/config";
 import { DEMO_STATS } from "@/lib/demo";
-import { getQmsPriceUsdc } from "@/lib/qwap";
+import { getQmsPriceUsdc } from "@/lib/amm";
 import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
 
 const PHASE_LABELS = ["Closed", "Allowlist", "Public"] as const;

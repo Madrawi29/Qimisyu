@@ -1,75 +1,96 @@
 /**
- * ABIs used by the frontend.
+ * ABIs used by the frontend. Only the functions QIMISYU calls are listed.
  *
- * QWAP router ABI: taken from the verified QwapRouter contract on QMSScan
- * (Blockscout getabi, checked 2026-12-21). Important quirks vs Uniswap V2:
- *  - the wrapped-native getter is `WQMS()`, NOT `WETH()` (WETH() reverts);
- *  - swap function names keep the ETH naming: swapExactETHForTokens,
- *    swapExactTokensForETH, swapExactTokensForTokens, getAmountsOut.
- * Only the functions QIMISYU calls are listed here.
+ * QimisyuAMM (contracts/QimisyuAMM.sol): QIMISYU's own constant-product
+ * AMM. Native-QMS functions keep Uniswap V2 ETH naming
+ * (swapExactETHForTokens, addLiquidityETH, ...); paths use WQMS for QMS.
  */
-export const qwapRouterAbi = [
+export const qimisyuAmmAbi = [
+  { type: "function", name: "WQMS", inputs: [], outputs: [{ name: "", type: "address" }], stateMutability: "view" },
   {
-    type: "function",
-    name: "WQMS",
-    inputs: [],
-    outputs: [{ name: "", type: "address" }],
+    type: "function", name: "getAmountsOut",
+    inputs: [{ name: "amountIn", type: "uint256" }, { name: "path", type: "address[]" }],
+    outputs: [{ name: "amounts", type: "uint256[]" }], stateMutability: "view",
+  },
+  {
+    type: "function", name: "getReserves",
+    inputs: [{ name: "tokenA", type: "address" }, { name: "tokenB", type: "address" }],
+    outputs: [{ name: "reserveA", type: "uint256" }, { name: "reserveB", type: "uint256" }],
     stateMutability: "view",
   },
   {
-    type: "function",
-    name: "factory",
-    inputs: [],
-    outputs: [{ name: "", type: "address" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "getAmountsOut",
+    type: "function", name: "sharesOf",
     inputs: [
-      { name: "amountIn", type: "uint256" },
-      { name: "path", type: "address[]" },
+      { name: "tokenA", type: "address" }, { name: "tokenB", type: "address" },
+      { name: "account", type: "address" },
     ],
-    outputs: [{ name: "amounts", type: "uint256[]" }],
-    stateMutability: "view",
+    outputs: [{ name: "", type: "uint256" }], stateMutability: "view",
   },
   {
-    type: "function",
-    name: "swapExactETHForTokens",
+    type: "function", name: "totalSharesOf",
+    inputs: [{ name: "tokenA", type: "address" }, { name: "tokenB", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }], stateMutability: "view",
+  },
+  {
+    type: "function", name: "swapExactETHForTokens",
     inputs: [
-      { name: "amountOutMin", type: "uint256" },
-      { name: "path", type: "address[]" },
-      { name: "to", type: "address" },
+      { name: "amountOutMin", type: "uint256" }, { name: "path", type: "address[]" },
+      { name: "to", type: "address" }, { name: "deadline", type: "uint256" },
+    ],
+    outputs: [{ name: "amounts", type: "uint256[]" }], stateMutability: "payable",
+  },
+  {
+    type: "function", name: "swapExactTokensForETH",
+    inputs: [
+      { name: "amountIn", type: "uint256" }, { name: "amountOutMin", type: "uint256" },
+      { name: "path", type: "address[]" }, { name: "to", type: "address" },
       { name: "deadline", type: "uint256" },
     ],
-    outputs: [{ name: "amounts", type: "uint256[]" }],
+    outputs: [{ name: "amounts", type: "uint256[]" }], stateMutability: "nonpayable",
+  },
+  {
+    type: "function", name: "swapExactTokensForTokens",
+    inputs: [
+      { name: "amountIn", type: "uint256" }, { name: "amountOutMin", type: "uint256" },
+      { name: "path", type: "address[]" }, { name: "to", type: "address" },
+      { name: "deadline", type: "uint256" },
+    ],
+    outputs: [{ name: "amounts", type: "uint256[]" }], stateMutability: "nonpayable",
+  },
+  {
+    type: "function", name: "addLiquidityETH",
+    inputs: [
+      { name: "token", type: "address" }, { name: "amountTokenDesired", type: "uint256" },
+      { name: "amountTokenMin", type: "uint256" }, { name: "amountETHMin", type: "uint256" },
+      { name: "to", type: "address" }, { name: "deadline", type: "uint256" },
+    ],
+    outputs: [
+      { name: "amountToken", type: "uint256" }, { name: "amountETH", type: "uint256" },
+      { name: "sharesMinted", type: "uint256" },
+    ],
     stateMutability: "payable",
   },
   {
-    type: "function",
-    name: "swapExactTokensForETH",
+    type: "function", name: "removeLiquidityETH",
     inputs: [
-      { name: "amountIn", type: "uint256" },
-      { name: "amountOutMin", type: "uint256" },
-      { name: "path", type: "address[]" },
-      { name: "to", type: "address" },
-      { name: "deadline", type: "uint256" },
+      { name: "token", type: "address" }, { name: "sharesToBurn", type: "uint256" },
+      { name: "amountTokenMin", type: "uint256" }, { name: "amountETHMin", type: "uint256" },
+      { name: "to", type: "address" }, { name: "deadline", type: "uint256" },
     ],
-    outputs: [{ name: "amounts", type: "uint256[]" }],
+    outputs: [
+      { name: "amountToken", type: "uint256" }, { name: "amountETH", type: "uint256" },
+    ],
     stateMutability: "nonpayable",
   },
+] as const;
+
+/** QimisyuTestToken: tUSDC / tUSDT with a public hourly faucet. */
+export const qimisyuTestTokenAbi = [
+  { type: "function", name: "faucet", inputs: [], outputs: [], stateMutability: "nonpayable" },
   {
-    type: "function",
-    name: "swapExactTokensForTokens",
-    inputs: [
-      { name: "amountIn", type: "uint256" },
-      { name: "amountOutMin", type: "uint256" },
-      { name: "path", type: "address[]" },
-      { name: "to", type: "address" },
-      { name: "deadline", type: "uint256" },
-    ],
-    outputs: [{ name: "amounts", type: "uint256[]" }],
-    stateMutability: "nonpayable",
+    type: "function", name: "lastFaucetClaim",
+    inputs: [{ name: "account", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }], stateMutability: "view",
   },
 ] as const;
 

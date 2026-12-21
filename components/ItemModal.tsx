@@ -138,7 +138,7 @@ export function ItemModal({
               <p className="big-price">
                 {nft.priceQms.toFixed(2)} QMS
                 {qmsPriceUsdc !== undefined && (
-                  <span className="muted"> ≈ ${(nft.priceQms * qmsPriceUsdc).toFixed(2)} via QWAP</span>
+                  <span className="muted"> ≈ ${(nft.priceQms * qmsPriceUsdc).toFixed(2)} in tUSDC (QIMISYU AMM)</span>
                 )}
               </p>
             ) : (
@@ -161,7 +161,7 @@ export function ItemModal({
             {!live && (
               <p className="notice">
                 Demo mode: QIMISYU contracts are not deployed yet, so Buy / Offer / List are disabled.
-                Swap and balances are already live via QWAP.
+                Swap runs on the QIMISYU AMM.
               </p>
             )}
 
@@ -245,7 +245,7 @@ export function ItemModal({
             )}
             <p className="muted small">
               Price reference: 1 QMS ≈ {qmsPriceUsdc !== undefined ? `$${qmsPriceUsdc.toFixed(4)}` : "…"} test
-              USDC on QWAP. Testnet value only. Fee example on 1 QMS:{" "}
+              tUSDC on the QIMISYU AMM. Testnet value only. Fee example on 1 QMS:{" "}
               {formatEther((parseEther("1") * BigInt(GENESIS.marketplaceFeeBps)) / 10_000n)} QMS.
             </p>
           </div>

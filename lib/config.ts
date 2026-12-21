@@ -13,7 +13,6 @@ export const QMS_RPC_URL =
   process.env.NEXT_PUBLIC_QMS_RPC_URL ?? "https://rpc.testnet.qms.finance";
 export const QMS_EXPLORER_URL = "https://testnet.qmsscan.io";
 export const QMS_FAUCET_URL = "https://faucet.testnet.qms.finance";
-export const QWAP_APP_URL = "https://testnet.qwap.xyz/";
 
 export const qmsTestnet = defineChain({
   id: QMS_CHAIN_ID,
@@ -29,29 +28,40 @@ export const publicClient = createPublicClient({
   transport: http(QMS_RPC_URL),
 });
 
-/**
- * QWAP — the existing DEX on QMS (AMM, Uniswap V2 style).
- * Verified on-chain 2026-12-21: router.factory() and router.WQMS() match the
- * addresses below, factory had 191 pairs, getAmountsOut(1 WQMS -> USDC) ≈ 0.498.
- * WARNING: pre-reset (Testnet 1) QWAP addresses are dead. Re-verify before use
- * after any future testnet reset.
- */
-export const QWAP = {
-  router: "0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1" as Address,
-  factory: "0x2654735749D263ae355565a448d75c7D4184646b" as Address,
-  wqms: "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34" as Address,
-} as const;
+function envAddress(value: string | undefined): Address | undefined {
+  return value && /^0x[0-9a-fA-F]{40}$/.test(value) ? (value as Address) : undefined;
+}
 
-export type SwapTokenSymbol = "QMS" | "USDC" | "USDT";
+/**
+ * QIMISYU AMM — QIMISYU's own constant-product AMM (contracts/QimisyuAMM.sol)
+ * with its own WQMS and clearly-labelled test stablecoins. QMS docs define
+ * no official swap, so QIMISYU runs its own pools instead of routing
+ * through a third-party DEX.
+ *
+ * Live on QMS Testnet since 2026-12-22, pools seeded at the reference
+ * spot price. Env can override after a testnet reset.
+ */
+export const AMM_CONTRACTS = {
+  amm: envAddress(process.env.NEXT_PUBLIC_QIMISYU_AMM) ?? ("0xADb55eE3FbD96c302d2D4Be1109cEBa238BC5A61" as Address),
+  wqms: envAddress(process.env.NEXT_PUBLIC_QIMISYU_WQMS) ?? ("0xcf6888b9351A8e5DC865086043C25413Fdaf2143" as Address),
+  tUsdc: envAddress(process.env.NEXT_PUBLIC_QIMISYU_TUSDC) ?? ("0x3243Ba4AedD15BdA54E9265CA72c786FE2e8c872" as Address),
+  tUsdt: envAddress(process.env.NEXT_PUBLIC_QIMISYU_TUSDT) ?? ("0x7C7CDa0088dBDCd0bA0250e72A2229E09b9033B3" as Address),
+};
+
+export const AMM_DEPLOYED = Boolean(
+  AMM_CONTRACTS.amm && AMM_CONTRACTS.wqms && AMM_CONTRACTS.tUsdc && AMM_CONTRACTS.tUsdt,
+);
+
+export type SwapTokenSymbol = "QMS" | "tUSDC" | "tUSDT";
 
 export interface SwapToken {
   symbol: SwapTokenSymbol;
   name: string;
   decimals: number;
-  /** ERC-20 address; undefined for native QMS. */
+  /** ERC-20 address; undefined for native QMS (and until the AMM deploys). */
   address?: Address;
-  /** Address used inside QWAP paths (WQMS for native QMS). */
-  pathAddress: Address;
+  /** Address used inside AMM paths (WQMS for native QMS). */
+  pathAddress?: Address;
 }
 
 export const SWAP_TOKENS: Record<SwapTokenSymbol, SwapToken> = {
@@ -59,30 +69,26 @@ export const SWAP_TOKENS: Record<SwapTokenSymbol, SwapToken> = {
     symbol: "QMS",
     name: "QMS (native)",
     decimals: 18,
-    pathAddress: QWAP.wqms,
+    pathAddress: AMM_CONTRACTS.wqms,
   },
-  USDC: {
-    symbol: "USDC",
-    name: "Test USDC",
+  tUSDC: {
+    symbol: "tUSDC",
+    name: "Qimisyu Test USDC",
     decimals: 6,
-    address: "0xDd4D61DF875cc613E1372c78827a5F4C2741bf11",
-    pathAddress: "0xDd4D61DF875cc613E1372c78827a5F4C2741bf11",
+    address: AMM_CONTRACTS.tUsdc,
+    pathAddress: AMM_CONTRACTS.tUsdc,
   },
-  USDT: {
-    symbol: "USDT",
-    name: "Test USDT",
+  tUSDT: {
+    symbol: "tUSDT",
+    name: "Qimisyu Test USDT",
     decimals: 6,
-    address: "0x5d1386fc130143f92511bc2d18124d3e414ed429",
-    pathAddress: "0x5d1386fc130143f92511bc2d18124d3e414ed429",
+    address: AMM_CONTRACTS.tUsdt,
+    pathAddress: AMM_CONTRACTS.tUsdt,
   },
 };
 
-function envAddress(value: string | undefined): Address | undefined {
-  return value && /^0x[0-9a-fA-F]{40}$/.test(value) ? (value as Address) : undefined;
-}
-
 /**
- * QIMISYU's own contracts, live on QMS Testnet since 2026-12-21
+ * QIMISYU's own NFT contracts, live on QMS Testnet since 2026-12-21
  * (Hardhat Ignition deploy; ownership, fees, royalties and treasury
  * transferred to the project owner wallet).
  *

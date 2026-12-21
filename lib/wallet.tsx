@@ -90,20 +90,21 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const account = addressRef.current;
     if (!account) return;
     try {
+      // tUSDC/tUSDT addresses exist only after the AMM stack deploys;
+      // until then their balances read as 0 instead of throwing.
+      const tokenBalance = (address?: Address) =>
+        address
+          ? publicClient.readContract({
+              address,
+              abi: erc20Abi,
+              functionName: "balanceOf",
+              args: [account],
+            })
+          : Promise.resolve(0n);
       const [qms, usdc, usdt] = await Promise.all([
         publicClient.getBalance({ address: account }),
-        publicClient.readContract({
-          address: SWAP_TOKENS.USDC.address!,
-          abi: erc20Abi,
-          functionName: "balanceOf",
-          args: [account],
-        }),
-        publicClient.readContract({
-          address: SWAP_TOKENS.USDT.address!,
-          abi: erc20Abi,
-          functionName: "balanceOf",
-          args: [account],
-        }),
+        tokenBalance(SWAP_TOKENS.tUSDC.address),
+        tokenBalance(SWAP_TOKENS.tUSDT.address),
       ]);
       setBalances({
         qms: formatEther(qms),

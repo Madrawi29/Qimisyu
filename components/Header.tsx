@@ -24,7 +24,7 @@ export function Header() {
         <span>
           QMS Testnet · test tokens have no value
           {!NFT_CONTRACTS_DEPLOYED && " · NFT data is a labelled demo until contracts are deployed"}
-          {" · swap & balances are live via QWAP"}
+          {" · swap runs on the QIMISYU AMM"}
         </span>
       </div>
       <header className="header">
