@@ -44,8 +44,8 @@ function envAddress(value: string | undefined): Address | undefined {
 export const AMM_CONTRACTS = {
   amm: envAddress(process.env.NEXT_PUBLIC_QIMISYU_AMM) ?? ("0xADb55eE3FbD96c302d2D4Be1109cEBa238BC5A61" as Address),
   wqms: envAddress(process.env.NEXT_PUBLIC_QIMISYU_WQMS) ?? ("0xcf6888b9351A8e5DC865086043C25413Fdaf2143" as Address),
-  tUsdc: envAddress(process.env.NEXT_PUBLIC_QIMISYU_TUSDC) ?? ("0x3243Ba4AedD15BdA54E9265CA72c786FE2e8c872" as Address),
-  tUsdt: envAddress(process.env.NEXT_PUBLIC_QIMISYU_TUSDT) ?? ("0x7C7CDa0088dBDCd0bA0250e72A2229E09b9033B3" as Address),
+  tUsdc: envAddress(process.env.NEXT_PUBLIC_QIMISYU_TUSDC) ?? ("0xd2205e6bbbd26d5c0159ff5ff17fb981605359ea" as Address),
+  tUsdt: envAddress(process.env.NEXT_PUBLIC_QIMISYU_TUSDT) ?? ("0x79575a8a7791f6e93c37f767bf54965c26e716af" as Address),
 };
 
 export const AMM_DEPLOYED = Boolean(

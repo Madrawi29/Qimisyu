@@ -84,16 +84,6 @@ export const qimisyuAmmAbi = [
   },
 ] as const;
 
-/** QimisyuTestToken: tUSDC / tUSDT with a public hourly faucet. */
-export const qimisyuTestTokenAbi = [
-  { type: "function", name: "faucet", inputs: [], outputs: [], stateMutability: "nonpayable" },
-  {
-    type: "function", name: "lastFaucetClaim",
-    inputs: [{ name: "account", type: "address" }],
-    outputs: [{ name: "", type: "uint256" }], stateMutability: "view",
-  },
-] as const;
-
 export const erc20Abi = [
   {
     type: "function",

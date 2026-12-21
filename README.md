@@ -57,8 +57,7 @@ official swap, so QIMISYU does not route through a third-party DEX.
   (removing liquidity is never paused).
 - `contracts/QimisyuWQMS.sol` — wrapped native QMS (WETH9 style).
 - `contracts/QimisyuTestToken.sol` — clearly-labelled test stablecoins
-  **tUSDC** / **tUSDT** (6 decimals) with a public faucet: 1,000 tokens,
-  one claim per address per hour. No monetary value, not backed.
+  **tUSDC** / **tUSDT** (6 decimals) fixed supply, no faucet — obtained by swapping QMS on the AMM.
 - Deploy: `ignition/modules/QimisyuAMM.ts` (WQMS, tUSDC, tUSDT, AMM;
   `OWNER_ADDRESS` handover last). Liquidity seeding is a separate step
   after deploy. Then set `NEXT_PUBLIC_QIMISYU_AMM`,

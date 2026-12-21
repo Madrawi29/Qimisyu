@@ -3,7 +3,7 @@
 import { TxLinks, type TxEntry } from "@/components/TxLinks";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatUnits, parseUnits, type Address } from "viem";
-import { erc20Abi, qimisyuAmmAbi, qimisyuTestTokenAbi } from "@/lib/abis";
+import { erc20Abi, qimisyuAmmAbi } from "@/lib/abis";
 import { applySlippage, getQuote, swapPath, type Quote } from "@/lib/amm";
 import {
   AMM_CONTRACTS,
@@ -178,34 +178,6 @@ export default function SwapPage() {
     }
   }
 
-  async function claimTestTokens(symbol: "tUSDC" | "tUSDT") {
-    if (!walletClient || !address) return;
-    const tokenAddress = SWAP_TOKENS[symbol].address;
-    if (!tokenAddress) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      setStatus(`Claiming 1,000 ${symbol} from the test faucet…`);
-      const hash = await writeWithGasBuffer(walletClient, {
-        address: tokenAddress,
-        abi: qimisyuTestTokenAbi as never,
-        functionName: "faucet",
-        args: [],
-      } as never);
-      setTxs((prev) => [...prev, { label: `Get test tokens (${symbol})`, hash }]);
-      await finishTx(hash, `Faucet ${symbol}`);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? `${err.message} (faucet allows one claim per address per hour)`
-          : "Faucet claim failed.",
-      );
-      setStatus(undefined);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function addLiquidity() {
     if (!walletClient || !address || !AMM_CONTRACTS.amm) return;
     const tokenAddress = SWAP_TOKENS[lpToken].address;
@@ -299,7 +271,7 @@ export default function SwapPage() {
         <div className="swap-box">
           <p className="notice" style={{ margin: 0 }}>
             🛠️ AMM deploying — QIMISYU&apos;s own swap pools are being deployed to QMS Testnet.
-            Swap, the test-token faucet and liquidity will appear here as soon as the contracts
+            Swap and liquidity will appear here as soon as the contracts
             are live and seeded.
           </p>
         </div>
@@ -408,8 +380,8 @@ export default function SwapPage() {
             {quoteError && <p className="notice notice-error">{quoteError}</p>}
             {insufficient && (
               <p className="notice">
-                Insufficient {from} balance. Get test QMS from the faucet, or claim test tokens
-                below.
+                Insufficient {from} balance. Get test QMS from the QMS faucet, then swap it
+                here for tUSDC/tUSDT.
               </p>
             )}
 
@@ -423,27 +395,6 @@ export default function SwapPage() {
               </button>,
             )}
 
-            <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-              <button
-                className="btn btn-ghost"
-                style={{ flex: 1 }}
-                disabled={busy || !address || !onQms}
-                onClick={() => void claimTestTokens("tUSDC")}
-              >
-                Get test tokens · 1,000 tUSDC
-              </button>
-              <button
-                className="btn btn-ghost"
-                style={{ flex: 1 }}
-                disabled={busy || !address || !onQms}
-                onClick={() => void claimTestTokens("tUSDT")}
-              >
-                Get test tokens · 1,000 tUSDT
-              </button>
-            </div>
-            <p className="muted small" style={{ marginTop: 8 }}>
-              Test-token faucet: one claim per address per hour, per token.
-            </p>
           </div>
 
           <div className="swap-box" style={{ marginTop: 18 }}>
