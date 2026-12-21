@@ -1,6 +1,12 @@
+<p align="center">
+  <img src="https://qimisyu.vercel.app/logo.svg" alt="QIMISYU cat logo" width="140" />
+</p>
+
 # QIMISYU
 
 **The quantum-ready NFT marketplace on QMS.**
+
+🌐 Live app: **https://qimisyu.vercel.app**
 
 Launchpad + NFT marketplace (Magic Eden style) + token swap, built for
 **QMS Testnet**. Swap is powered by the existing **QWAP** DEX — QIMISYU does
@@ -19,9 +25,16 @@ not run its own AMM or fragment liquidity.
 | --- | --- |
 | Swap QMS ↔ test USDC/USDT via QWAP Router | **Live** (quotes, approve, execution, PQ-finality status) |
 | QMS price in USDC, wallet balances | **Live** (read on-chain, no wallet needed for price) |
-| NFT contracts (`QimisyuCollection`, `QimisyuMarketplace`) | Written + compiled, **not deployed yet** |
-| Mint / list / buy / offer UI | Wired to the contracts; activates when addresses are configured. Until then the UI shows clearly-labelled **demo** NFT data with trading disabled |
+| NFT contracts (`QimisyuCollection`, `QimisyuMarketplace`) | **Live on QMS Testnet + source-verified on QMSScan** (addresses below) |
+| Mint / list / buy / offer UI | **Live** against the deployed contracts; Genesis mint is Public (0.5 QMS, supply 1,000, max 5/wallet) |
 | Indexer, Creator Studio, rankings, sweep/cart | MVP 2 (contracts already emit the events an indexer needs) |
+
+### Deployed contracts (QMS Testnet, verified on QMSScan)
+
+- Qimisyu Genesis Collection:
+  [`0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e`](https://testnet.qmsscan.io/address/0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e#code)
+- Qimisyu Marketplace:
+  [`0x566d3b67BfFc8503E53EA849f971c08f30C2f314`](https://testnet.qmsscan.io/address/0x566d3b67BfFc8503E53EA849f971c08f30C2f314#code)
 
 ## Network facts (verified 2026-12-21)
 
