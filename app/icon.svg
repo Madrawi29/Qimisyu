@@ -1,78 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8b6cff"/>
-      <stop offset="0.55" stop-color="#6d7cff"/>
-      <stop offset="1" stop-color="#4f9dff"/>
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#5b8cff"/>
     </linearGradient>
     <linearGradient id="c" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#a5f3fc"/>
+      <stop offset="0" stop-color="#67e8f9"/>
       <stop offset="1" stop-color="#22d3ee"/>
     </linearGradient>
-    <radialGradient id="bg" cx="0.5" cy="0.4" r="0.9">
-      <stop offset="0" stop-color="#201653"/>
-      <stop offset="0.6" stop-color="#120e33"/>
-      <stop offset="1" stop-color="#090916"/>
+    <radialGradient id="bg" cx="0.5" cy="0.42" r="0.85">
+      <stop offset="0" stop-color="#1b1440"/>
+      <stop offset="1" stop-color="#0a0a18"/>
     </radialGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="7" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
-
-  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
-  <!-- faint stars -->
-  <g fill="#c4b5fd">
-    <circle cx="78" cy="96" r="3" opacity="0.7"/><circle cx="440" cy="120" r="2.5" opacity="0.6"/>
-    <circle cx="66" cy="250" r="2.5" opacity="0.5"/><circle cx="452" cy="300" r="3" opacity="0.5"/>
-    <circle cx="120" cy="448" r="2.5" opacity="0.45"/><circle cx="400" cy="64" r="2" opacity="0.7"/>
-  </g>
-
-  <!-- quantum orbit behind the head -->
-  <ellipse cx="256" cy="276" rx="196" ry="86" fill="none" stroke="url(#c)" stroke-width="13"
-           stroke-linecap="round" transform="rotate(-18 256 276)" opacity="0.9"/>
-
-  <!-- ears -->
-  <path d="M158 210 L176 84 Q178 68 192 76 L240 140" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M354 210 L336 84 Q334 68 320 76 L272 140" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M188 168 L196 122 L224 146 Z" fill="#22d3ee" opacity="0.4"/>
-  <path d="M324 168 L316 122 L288 146 Z" fill="#22d3ee" opacity="0.4"/>
-
-  <circle cx="256" cy="278" r="140" fill="#100d2e"/>
-  <!-- face: the Q ring, opening at lower right -->
-  <path d="M356 368 A142 142 0 1 1 392 316" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round"/>
-  <!-- Q tail -->
-  <path d="M338 372 L422 452" stroke="url(#g)" stroke-width="34" stroke-linecap="round"/>
-
-  <!-- swap arrowhead on the orbit -->
-  <path d="M452 322 L398 340 L424 288 Z" fill="url(#c)" filter="url(#glow)"/>
-
+  <rect width="512" height="512" rx="104" fill="url(#bg)"/>
+  <!-- cat ears -->
+  <path d="M152 196 L168 78 L252 146" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M360 196 L344 78 L260 146" fill="none" stroke="url(#g)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- face forming the Q ring -->
+  <circle cx="256" cy="278" r="142" fill="none" stroke="url(#g)" stroke-width="34"/>
+  <!-- orbit tail sweeping into a swap arrow -->
+  <path d="M96 348 A196 196 0 0 0 424 404" fill="none" stroke="url(#c)" stroke-width="26" stroke-linecap="round"/>
+  <path d="M424 404 L368 412 L404 362 Z" fill="url(#c)"/>
+  <!-- Q tail slash -->
+  <path d="M330 378 L414 456" stroke="url(#g)" stroke-width="34" stroke-linecap="round"/>
   <!-- NFT gem on the forehead -->
-  <g filter="url(#glow)">
-    <polygon points="256,168 292,204 256,254 220,204" fill="url(#c)"/>
-    <polygon points="256,168 292,204 220,204" fill="#cffafe"/>
-    <path d="M220 204 H292 M256 168 L240 204 L256 254 M256 168 L272 204 L256 254" fill="none" stroke="#0e7490" stroke-width="3" opacity="0.55"/>
-  </g>
-
+  <polygon points="256,176 288,208 256,252 224,208" fill="url(#c)"/>
+  <polygon points="256,176 288,208 224,208" fill="#a5f3fc" opacity="0.85"/>
   <!-- eyes -->
-  <ellipse cx="202" cy="302" rx="16" ry="20" fill="#22d3ee"/>
-  <ellipse cx="310" cy="302" rx="16" ry="20" fill="#22d3ee"/>
-  <circle cx="207" cy="295" r="5" fill="#ecfeff"/>
-  <circle cx="315" cy="295" r="5" fill="#ecfeff"/>
-
-  <!-- nose + mouth -->
-  <path d="M246 336 Q256 330 266 336 Q256 346 246 336 Z" fill="#f9a8d4"/>
-  <path d="M256 344 Q256 356 242 356 M256 344 Q256 356 270 356" fill="none" stroke="#c4b5fd" stroke-width="7" stroke-linecap="round"/>
-
-  <!-- whiskers -->
-  <g stroke="#8b9dff" stroke-width="7" stroke-linecap="round" opacity="0.75">
-    <path d="M142 324 L182 332"/><path d="M148 354 L186 348"/>
-    <path d="M370 324 L330 332"/><path d="M364 354 L326 348"/>
-  </g>
-
-  <!-- electron on the orbit -->
-  <g filter="url(#glow)">
-    <circle cx="402" cy="150" r="18" fill="#22d3ee"/>
-    <circle cx="402" cy="150" r="8" fill="#ecfeff"/>
-  </g>
+  <circle cx="204" cy="300" r="17" fill="#22d3ee"/>
+  <circle cx="308" cy="300" r="17" fill="#22d3ee"/>
+  <!-- nose -->
+  <path d="M244 338 Q256 348 268 338" fill="none" stroke="#a5f3fc" stroke-width="9" stroke-linecap="round"/>
+  <!-- electron dot on the ear tip -->
+  <circle cx="352" cy="66" r="19" fill="#22d3ee"/>
+  <circle cx="352" cy="66" r="9" fill="#ecfeff"/>
 </svg>
