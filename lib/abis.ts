@@ -291,6 +291,38 @@ export const qimisyuMarketplaceAbi = [
   },
   {
     type: "event",
+    name: "Listed",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "tokenId", type: "uint256", indexed: true },
+      { name: "seller", type: "address", indexed: true },
+      { name: "price", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "Sold",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "tokenId", type: "uint256", indexed: true },
+      { name: "seller", type: "address", indexed: true },
+      { name: "buyer", type: "address", indexed: false },
+      { name: "price", type: "uint256", indexed: false },
+      { name: "fee", type: "uint256", indexed: false },
+      { name: "royalty", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "Cancelled",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "tokenId", type: "uint256", indexed: true },
+      { name: "seller", type: "address", indexed: true },
+    ],
+  },
+  {
+    type: "event",
     name: "OfferMade",
     inputs: [
       { name: "collection", type: "address", indexed: true },

@@ -13,6 +13,7 @@ import {
 } from "@/lib/config";
 import type { DemoNft } from "@/lib/demo";
 import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
+import { ActivityFeed } from "./ActivityFeed";
 import { NftArt } from "./NftArt";
 
 type TxState =
@@ -453,6 +454,9 @@ export function ItemModal({
                 {tx.finalized === true && " · Finalized ✓ (post-quantum finality layer)"}
                 {tx.finalized === false && " · finality not observed yet, check explorer"}
               </p>
+            )}
+            {live && (
+              <ActivityFeed compact tokenId={nft.tokenId} qmsPriceUsdc={qmsPriceUsdc} />
             )}
             <p className="muted small">
               Price reference: 1 QMS ≈ {qmsPriceUsdc !== undefined ? `$${qmsPriceUsdc.toFixed(4)}` : "…"} test

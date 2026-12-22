@@ -4,14 +4,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ItemModal } from "@/components/ItemModal";
 import { NftCard } from "@/components/NftCard";
-import { GENESIS, NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL } from "@/lib/config";
-import { DEMO_NFTS, DEMO_STATS, type DemoNft } from "@/lib/demo";
+import { GENESIS, NFT_CONTRACTS_DEPLOYED, QIMISYU_CONTRACTS, QMS_FAUCET_URL } from "@/lib/config";
+import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
+import { collectionStats, formatQms } from "@/lib/marketStats";
 import { getQmsPriceUsdc } from "@/lib/qwap";
+import { useMarketStats } from "@/lib/useMarketStats";
 
 export default function HomePage() {
   const [qmsPrice, setQmsPrice] = useState<number | undefined>();
   const [priceError, setPriceError] = useState(false);
   const [selected, setSelected] = useState<DemoNft | null>(null);
+  const { stats, loading: statsLoading, error: statsError } = useMarketStats();
+  const genesisStats = collectionStats(stats, QIMISYU_CONTRACTS.genesisCollection);
+  const statsLoaded = Boolean(stats) && !statsError;
 
   useEffect(() => {
     getQmsPriceUsdc()
@@ -19,9 +24,18 @@ export default function HomePage() {
       .catch(() => setPriceError(true));
   }, []);
 
-  const topListings = DEMO_NFTS.filter((n) => n.priceQms !== null)
-    .sort((a, b) => (a.priceQms ?? 0) - (b.priceQms ?? 0))
-    .slice(0, 4);
+  // Live listings only, cheapest first; demo prices never shown as live.
+  const topListings = statsLoaded
+    ? DEMO_NFTS.filter(
+        (n) => genesisStats?.byToken.get(String(n.tokenId))?.listingPrice !== undefined,
+      )
+        .sort((a, b) => {
+          const pa = genesisStats?.byToken.get(String(a.tokenId))?.listingPrice ?? 0n;
+          const pb = genesisStats?.byToken.get(String(b.tokenId))?.listingPrice ?? 0n;
+          return pa < pb ? -1 : pa > pb ? 1 : 0;
+        })
+        .slice(0, 4)
+    : [];
 
   return (
     <>
@@ -56,12 +70,49 @@ export default function HomePage() {
           <div className="sub">1 QMS in test USDC, quoted on-chain</div>
         </div>
         <div className="stat">
-          <div className="label">Genesis floor {NFT_CONTRACTS_DEPLOYED ? "" : "(demo)"}</div>
-          <div className="value">{DEMO_STATS.floorQms.toFixed(2)} QMS</div>
+          <div className="label">Genesis floor (live)</div>
+          <div className="value">
+            {statsLoading
+              ? "Loading…"
+              : statsError
+                ? "Unavailable"
+                : genesisStats?.floor !== undefined
+                  ? `${formatQms(genesisStats.floor)} QMS`
+                  : "—"}
+          </div>
           <div className="sub">
-            {qmsPrice !== undefined
-              ? `≈ $${(DEMO_STATS.floorQms * qmsPrice).toFixed(2)}`
-              : "USDC estimate loading"}
+            {statsError
+              ? "Live stats could not be loaded"
+              : genesisStats?.floor !== undefined
+                ? qmsPrice !== undefined
+                  ? `≈ $${(Number(formatQms(genesisStats.floor)) * qmsPrice).toFixed(2)} · ${genesisStats.listedCount} listed`
+                  : `${genesisStats.listedCount} listed`
+                : statsLoaded
+                  ? "No listings yet"
+                  : "Reading listings on-chain"}
+          </div>
+        </div>
+        <div className="stat">
+          <div className="label">Genesis best offer (live)</div>
+          <div className="value">
+            {statsLoading
+              ? "Loading…"
+              : statsError
+                ? "Unavailable"
+                : genesisStats?.bestOffer !== undefined
+                  ? `${formatQms(genesisStats.bestOffer)} QMS`
+                  : "—"}
+          </div>
+          <div className="sub">
+            {statsError
+              ? "Live stats could not be loaded"
+              : genesisStats?.bestOffer !== undefined
+                ? qmsPrice !== undefined
+                  ? `≈ $${(Number(formatQms(genesisStats.bestOffer)) * qmsPrice).toFixed(2)} · ${genesisStats.offerCount} offers`
+                  : `${genesisStats.offerCount} offers`
+                : statsLoaded
+                  ? "No offers yet"
+                  : "Reading offers on-chain"}
           </div>
         </div>
         <div className="stat">
@@ -103,20 +154,37 @@ export default function HomePage() {
 
       <section className="section">
         <div className="section-head">
-          <h2>Top listings {NFT_CONTRACTS_DEPLOYED ? "" : "(demo)"}</h2>
+          <h2>Top listings (live)</h2>
           <Link href="/marketplace">View all →</Link>
         </div>
-        <div className="grid">
-          {topListings.map((nft) => (
-            <NftCard
-              key={nft.tokenId}
-              nft={nft}
-              qmsPriceUsdc={qmsPrice}
-              demo={!NFT_CONTRACTS_DEPLOYED}
-              onSelect={setSelected}
-            />
-          ))}
-        </div>
+        {statsLoading ? (
+          <p className="muted">Loading live stats…</p>
+        ) : statsError ? (
+          <p className="muted">Live listings are unavailable right now.</p>
+        ) : topListings.length === 0 ? (
+          <p className="muted">
+            No live listings yet. Mint a Genesis NFT and list it to set the floor.
+          </p>
+        ) : (
+          <div className="grid">
+            {topListings.map((nft) => {
+              const token = genesisStats?.byToken.get(String(nft.tokenId));
+              return (
+                <NftCard
+                  key={nft.tokenId}
+                  nft={nft}
+                  qmsPriceUsdc={qmsPrice}
+                  demo={!NFT_CONTRACTS_DEPLOYED}
+                  liveListingPrice={token?.listingPrice}
+                  liveBestOffer={token?.bestOffer}
+                  statsLoaded={statsLoaded}
+                  statsFailed={statsError}
+                  onSelect={setSelected}
+                />
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="section card">
