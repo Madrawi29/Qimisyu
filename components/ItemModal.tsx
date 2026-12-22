@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { formatEther, parseEther } from "viem";
+import { useCallback, useEffect, useState } from "react";
+import { formatEther, parseEther, toEventSelector, type Address } from "viem";
 import { qimisyuCollectionAbi, qimisyuMarketplaceAbi } from "@/lib/abis";
 import {
   GENESIS,
   NFT_CONTRACTS_DEPLOYED,
+  QMS_EXPLORER_URL,
   QIMISYU_CONTRACTS,
   explorerTxUrl,
   publicClient,
@@ -34,6 +35,96 @@ export function ItemModal({
   const [listQms, setListQms] = useState("");
   const [tx, setTx] = useState<TxState>({ kind: "idle" });
   const [approveHash, setApproveHash] = useState<string>();
+  const [liveOwner, setLiveOwner] = useState<Address>();
+  const [liveListing, setLiveListing] = useState<{ seller: Address; price: bigint; active: boolean }>();
+  const [liveOffers, setLiveOffers] = useState<{ buyer: Address; amount: bigint }[]>([]);
+  const [liveLoaded, setLiveLoaded] = useState(false);
+
+  const marketplace = QIMISYU_CONTRACTS.marketplace;
+  const collection = QIMISYU_CONTRACTS.genesisCollection;
+
+  // Live on-chain state: owner, listing, and active offers. Offers have no
+  // on-chain enumeration, so candidate buyers come from OfferMade logs via
+  // the QMSScan (Blockscout) API — the public QMS RPC rejects eth_getLogs
+  // ranges over 100 blocks — and every candidate is verified against
+  // offers() on-chain before it is shown.
+  const loadLive = useCallback(async () => {
+    if (!marketplace || !collection) return;
+    try {
+      const tokenId = BigInt(nft.tokenId);
+      const [owner, listing] = await Promise.all([
+        publicClient.readContract({
+          address: collection,
+          abi: qimisyuCollectionAbi,
+          functionName: "ownerOf",
+          args: [tokenId],
+        }).catch(() => undefined),
+        publicClient.readContract({
+          address: marketplace,
+          abi: qimisyuMarketplaceAbi,
+          functionName: "listings",
+          args: [collection, tokenId],
+        }),
+      ]);
+      setLiveOwner(owner);
+      setLiveListing({ seller: listing[0], price: listing[1], active: listing[2] });
+
+      const candidates = new Set<string>();
+      if (address) candidates.add(address.toLowerCase());
+      try {
+        const offerMadeTopic = toEventSelector("OfferMade(address,uint256,address,uint256)");
+        let url: string | undefined =
+          `${QMS_EXPLORER_URL}/api/v2/addresses/${marketplace}/logs`;
+        for (let page = 0; page < 20 && url; page++) {
+          const res: Response = await fetch(url);
+          if (!res.ok) break;
+          const data: {
+            items?: { topics?: (string | null)[] }[];
+            next_page_params?: Record<string, string | number> | null;
+          } = await res.json();
+          for (const item of data.items ?? []) {
+            const topics = item.topics ?? [];
+            if (topics[0]?.toLowerCase() !== offerMadeTopic.toLowerCase()) continue;
+            const logCollection = topics[1] ? `0x${topics[1].slice(-40)}` : "";
+            const logTokenId = topics[2] ? BigInt(topics[2]) : -1n;
+            if (logCollection.toLowerCase() !== collection.toLowerCase() || logTokenId !== tokenId) continue;
+            if (topics[3]) candidates.add(`0x${topics[3].slice(-40)}`.toLowerCase());
+          }
+          url = data.next_page_params
+            ? `${QMS_EXPLORER_URL}/api/v2/addresses/${marketplace}/logs?${new URLSearchParams(
+                Object.entries(data.next_page_params).map(([k, v]) => [k, String(v)]),
+              ).toString()}`
+            : undefined;
+        }
+      } catch {
+        // Explorer unavailable: still verify the connected wallet's own offer.
+      }
+
+      const verified = await Promise.all(
+        [...candidates].map(async (buyer) => {
+          const [amount, active] = await publicClient.readContract({
+            address: marketplace,
+            abi: qimisyuMarketplaceAbi,
+            functionName: "offers",
+            args: [collection, tokenId, buyer as Address],
+          });
+          return active && amount > 0n ? { buyer: buyer as Address, amount } : undefined;
+        }),
+      );
+      setLiveOffers(
+        verified
+          .filter((o): o is { buyer: Address; amount: bigint } => Boolean(o))
+          .sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0)),
+      );
+      setLiveLoaded(true);
+    } catch {
+      // Keep demo display if live reads fail.
+    }
+  }, [marketplace, collection, nft.tokenId, address]);
+
+  useEffect(() => {
+    void loadLive();
+  }, [loadLive]);
 
   const feePct = GENESIS.marketplaceFeeBps / 100;
   const royaltyPct = GENESIS.royaltyBps / 100;
@@ -48,13 +139,11 @@ export function ItemModal({
       const finalized = await waitForFinalized(receipt.blockNumber);
       setTx({ kind: "done", label, hash, finalized });
       await refreshBalances();
+      await loadLive();
     } catch (err) {
       setTx({ kind: "error", message: err instanceof Error ? err.message : "Transaction failed." });
     }
   }
-
-  const marketplace = QIMISYU_CONTRACTS.marketplace;
-  const collection = QIMISYU_CONTRACTS.genesisCollection;
 
   async function buy(): Promise<`0x${string}`> {
     if (!walletClient || !marketplace || !collection || nft.priceQms === null) {
@@ -114,6 +203,64 @@ export function ItemModal({
     } as never);
   }
 
+  async function ensureApproval() {
+    if (!walletClient || !marketplace || !collection || !address) throw new Error("Wallet or contracts not ready.");
+    const approved = await publicClient.readContract({
+      address: collection,
+      abi: qimisyuCollectionAbi,
+      functionName: "isApprovedForAll",
+      args: [address, marketplace],
+    });
+    if (!approved) {
+      const hash = await writeWithGasBuffer(walletClient, {
+        address: collection,
+        abi: qimisyuCollectionAbi as never,
+        functionName: "setApprovalForAll",
+        args: [marketplace, true],
+      } as never);
+      setApproveHash(hash);
+      await publicClient.waitForTransactionReceipt({ hash });
+    }
+  }
+
+  async function cancelListing() {
+    if (!walletClient || !marketplace || !collection) throw new Error("Wallet or contracts not ready.");
+    return writeWithGasBuffer(walletClient, {
+      address: marketplace,
+      abi: qimisyuMarketplaceAbi as never,
+      functionName: "cancelListing",
+      args: [collection, BigInt(nft.tokenId)],
+    } as never);
+  }
+
+  async function acceptOffer(buyer: Address) {
+    if (!walletClient || !marketplace || !collection) throw new Error("Wallet or contracts not ready.");
+    await ensureApproval();
+    return writeWithGasBuffer(walletClient, {
+      address: marketplace,
+      abi: qimisyuMarketplaceAbi as never,
+      functionName: "acceptOffer",
+      args: [collection, BigInt(nft.tokenId), buyer],
+    } as never);
+  }
+
+  async function cancelMyOffer() {
+    if (!walletClient || !marketplace || !collection) throw new Error("Wallet or contracts not ready.");
+    return writeWithGasBuffer(walletClient, {
+      address: marketplace,
+      abi: qimisyuMarketplaceAbi as never,
+      functionName: "cancelOffer",
+      args: [collection, BigInt(nft.tokenId)],
+    } as never);
+  }
+
+  const sameAddress = (a?: string, b?: string) =>
+    Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+  const isOwner = sameAddress(address, liveOwner);
+  const isSeller = Boolean(liveListing?.active && sameAddress(address, liveListing.seller));
+  const myOffer = liveOffers.find((o) => sameAddress(address, o.buyer));
+  const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
   const live = NFT_CONTRACTS_DEPLOYED;
   const busy = tx.kind === "pending";
 
@@ -133,8 +280,22 @@ export function ItemModal({
               {GENESIS.name} · Rarity rank #{nft.rarityRank} (score {nft.rarityScore})
               {!live && " · demo item"}
             </p>
-            <p className="muted">Owner: {nft.owner}</p>
-            {nft.priceQms !== null ? (
+            <p className="muted">Owner: {liveOwner ? shortAddress(liveOwner) : nft.owner}</p>
+            {liveLoaded ? (
+              liveListing?.active ? (
+                <p className="big-price">
+                  {formatEther(liveListing.price)} QMS
+                  {qmsPriceUsdc !== undefined && (
+                    <span className="muted">
+                      {" "}
+                      ≈ ${(Number(formatEther(liveListing.price)) * qmsPriceUsdc).toFixed(2)} via QWAP
+                    </span>
+                  )}
+                </p>
+              ) : (
+                <p className="big-price muted">Not listed</p>
+              )
+            ) : nft.priceQms !== null ? (
               <p className="big-price">
                 {nft.priceQms.toFixed(2)} QMS
                 {qmsPriceUsdc !== undefined && (
@@ -174,37 +335,87 @@ export function ItemModal({
 
             {live && address && onQms && (
               <div className="action-stack">
-                {nft.priceQms !== null && (
+                {liveListing?.active && !isSeller && (
                   <button className="btn btn-primary" disabled={busy} onClick={() => void run("Buy", buy)}>
                     Buy now
                   </button>
                 )}
-                <div className="inline-form">
-                  <input
-                    inputMode="decimal"
-                    placeholder="Offer in QMS"
-                    value={offerQms}
-                    onChange={(e) => setOfferQms(e.target.value)}
-                  />
+                {isSeller && (
                   <button
                     className="btn"
-                    disabled={busy || !offerQms}
-                    onClick={() => void run("Make offer", makeOffer)}
+                    disabled={busy}
+                    onClick={() => void run("Cancel listing", cancelListing)}
                   >
-                    Make offer (escrow)
+                    Cancel listing
                   </button>
-                </div>
-                <div className="inline-form">
-                  <input
-                    inputMode="decimal"
-                    placeholder="List price in QMS"
-                    value={listQms}
-                    onChange={(e) => setListQms(e.target.value)}
-                  />
-                  <button className="btn" disabled={busy || !listQms} onClick={() => void run("List", list)}>
-                    List for sale
+                )}
+                {!isOwner && (
+                  <div className="inline-form">
+                    <input
+                      inputMode="decimal"
+                      placeholder="Offer in QMS"
+                      value={offerQms}
+                      onChange={(e) => setOfferQms(e.target.value)}
+                    />
+                    <button
+                      className="btn"
+                      disabled={busy || !offerQms}
+                      onClick={() => void run("Make offer", makeOffer)}
+                    >
+                      Make offer (escrow)
+                    </button>
+                  </div>
+                )}
+                {myOffer && (
+                  <button
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void run("Cancel my offer", cancelMyOffer)}
+                  >
+                    Cancel my offer ({formatEther(myOffer.amount)} QMS back)
                   </button>
-                </div>
+                )}
+                {isOwner && (
+                  <div className="inline-form">
+                    <input
+                      inputMode="decimal"
+                      placeholder="List price in QMS"
+                      value={listQms}
+                      onChange={(e) => setListQms(e.target.value)}
+                    />
+                    <button className="btn" disabled={busy || !listQms} onClick={() => void run("List", list)}>
+                      List for sale
+                    </button>
+                  </div>
+                )}
+                {liveOffers.length > 0 && (
+                  <div>
+                    <p className="muted small" style={{ marginBottom: 6 }}>
+                      Active offers (escrowed on-chain, highest first)
+                    </p>
+                    {liveOffers.map((offer) => (
+                      <div
+                        key={offer.buyer}
+                        className="inline-form"
+                        style={{ alignItems: "center", marginBottom: 6 }}
+                      >
+                        <span style={{ flex: 1 }}>
+                          <strong>{formatEther(offer.amount)} QMS</strong>{" "}
+                          <span className="muted small">from {shortAddress(offer.buyer)}</span>
+                        </span>
+                        {isOwner && (
+                          <button
+                            className="btn"
+                            disabled={busy}
+                            onClick={() => void run("Accept offer", () => acceptOffer(offer.buyer))}
+                          >
+                            Accept offer
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <p className="muted small">
                   Offers are escrowed on-chain in native QMS. Listing is non-custodial (approval only).
                 </p>

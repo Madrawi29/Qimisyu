@@ -275,4 +275,51 @@ export const qimisyuMarketplaceAbi = [
     outputs: [],
     stateMutability: "nonpayable",
   },
+  {
+    type: "function",
+    name: "offers",
+    inputs: [
+      { name: "", type: "address" },
+      { name: "", type: "uint256" },
+      { name: "", type: "address" },
+    ],
+    outputs: [
+      { name: "amount", type: "uint256" },
+      { name: "active", type: "bool" },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "event",
+    name: "OfferMade",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "tokenId", type: "uint256", indexed: true },
+      { name: "buyer", type: "address", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "OfferAccepted",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "tokenId", type: "uint256", indexed: true },
+      { name: "seller", type: "address", indexed: true },
+      { name: "buyer", type: "address", indexed: false },
+      { name: "amount", type: "uint256", indexed: false },
+      { name: "fee", type: "uint256", indexed: false },
+      { name: "royalty", type: "uint256", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "OfferCancelled",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "tokenId", type: "uint256", indexed: true },
+      { name: "buyer", type: "address", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+    ],
+  },
 ] as const;
