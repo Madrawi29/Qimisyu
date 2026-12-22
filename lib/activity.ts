@@ -200,3 +200,20 @@ export function fetchActivity(): Promise<ActivityItem[]> {
   }
   return cached;
 }
+
+/**
+ * Force a fresh activity fetch (notification polling), replacing the
+ * shared cache so other pages see the new history too. Callers must
+ * throttle: the QMSScan log API is the bottleneck.
+ */
+export function refreshActivity(): Promise<ActivityItem[]> {
+  cached = undefined;
+  return fetchActivity();
+}
+
+/** Raw QMSScan logs for one contract (shared with notifications). */
+export function fetchContractLogs(address: Address): Promise<RawLog[]> {
+  return fetchLogs(address);
+}
+
+export type { RawLog as ContractLog };

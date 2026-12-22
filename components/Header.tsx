@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { NotificationBell } from "@/components/NotificationBell";
 import { UserBadge } from "@/components/UserBadge";
 import { NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
@@ -50,6 +51,7 @@ export function Header() {
             <span className="faucet-full">Get Test QMS</span>
             <span className="faucet-short">Faucet</span>
           </a>
+          <NotificationBell />
           {address ? (
             onQms ? (
               <Link href="/profile" className="wallet-chip" aria-label="Your profile">
