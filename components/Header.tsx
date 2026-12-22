@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL, shortAddress } from "@/lib/config";
+import { UserBadge } from "@/components/UserBadge";
+import { NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
 
 const NAV = [
-  { href: "/", label: "Home" },
+  { href: "/", label: "Drops" },
   { href: "/launchpad", label: "Launchpad" },
   { href: "/launch", label: "Launch" },
   { href: "/marketplace", label: "Marketplace", shortLabel: "Market" },
@@ -51,10 +52,10 @@ export function Header() {
           </a>
           {address ? (
             onQms ? (
-              <span className="wallet-chip" title={address}>
-                {shortAddress(address)}
+              <Link href="/profile" className="wallet-chip" aria-label="Your profile">
+                <UserBadge address={address} size={22} link={false} youLabel={false} />
                 {balances && <span className="wallet-balance">{Number(balances.qms).toFixed(3)} QMS</span>}
-              </span>
+              </Link>
             ) : (
               <button className="btn btn-warn" onClick={() => void switchToQms()}>
                 Switch to QMS Testnet

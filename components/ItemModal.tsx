@@ -14,6 +14,7 @@ import {
 import type { DemoNft } from "@/lib/demo";
 import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
 import { ActivityFeed } from "./ActivityFeed";
+import { UserBadge } from "./UserBadge";
 import { NftArt } from "./NftArt";
 
 type TxState =
@@ -260,7 +261,6 @@ export function ItemModal({
   const isOwner = sameAddress(address, liveOwner);
   const isSeller = Boolean(liveListing?.active && sameAddress(address, liveListing.seller));
   const myOffer = liveOffers.find((o) => sameAddress(address, o.buyer));
-  const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
   const live = NFT_CONTRACTS_DEPLOYED;
   const busy = tx.kind === "pending";
@@ -281,7 +281,10 @@ export function ItemModal({
               {GENESIS.name} · Rarity rank #{nft.rarityRank} (score {nft.rarityScore})
               {!live && " · demo item"}
             </p>
-            <p className="muted">Owner: {liveOwner ? shortAddress(liveOwner) : nft.owner}</p>
+            <p className="muted">
+              Owner:{" "}
+              {liveOwner ? <UserBadge address={liveOwner} size={22} /> : nft.owner}
+            </p>
             {liveLoaded ? (
               liveListing?.active ? (
                 <p className="big-price">
@@ -402,7 +405,9 @@ export function ItemModal({
                       >
                         <span style={{ flex: 1 }}>
                           <strong>{formatEther(offer.amount)} QMS</strong>{" "}
-                          <span className="muted small">from {shortAddress(offer.buyer)}</span>
+                          <span className="muted small">
+                            from <UserBadge address={offer.buyer} size={20} />
+                          </span>
                         </span>
                         {isOwner && (
                           <button

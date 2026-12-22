@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { relativeTime } from "@/components/ActivityFeed";
 import { NftArt } from "@/components/NftArt";
+import { UserBadge } from "@/components/UserBadge";
 import type { ActivityItem } from "@/lib/activity";
 import {
   RANGES,
@@ -11,9 +12,9 @@ import {
   type RangeKey,
   type SeriesPoint,
 } from "@/lib/collectionInsights";
-import { explorerAddressUrl, shortAddress } from "@/lib/config";
 import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
 import { formatQms, summarize, type CollectionStats } from "@/lib/marketStats";
+import { useProfiles } from "@/lib/profiles";
 
 export function nftFor(tokenId: number): DemoNft {
   return (
@@ -87,6 +88,8 @@ export function OffersPanel({
     return rows.sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
   }, [stats, activity]);
 
+  useProfiles(offers.map((o) => o.buyer));
+
   if (loading) return <p className="muted">Loading live offers…</p>;
   if (error)
     return (
@@ -111,24 +114,27 @@ export function OffersPanel({
         <span>Time</span>
       </div>
       {offers.map((offer) => (
-        <button
-          key={`${offer.tokenId}-${offer.buyer}`}
-          className="data-row offers-row row-button"
-          onClick={() => onSelect(nftFor(offer.tokenId))}
-          title="Open item to accept this offer"
-        >
-          <ItemCell tokenId={offer.tokenId} />
+        <div key={`${offer.tokenId}-${offer.buyer}`} className="data-row offers-row">
+          <button
+            className="offers-item-button"
+            onClick={() => onSelect(nftFor(offer.tokenId))}
+            title="Open item to accept this offer"
+          >
+            <ItemCell tokenId={offer.tokenId} />
+          </button>
           <span>
             <strong>{formatQms(offer.amount)} QMS</strong>
             {usd(offer.amount, qmsPriceUsdc) && (
               <span className="muted small"> {usd(offer.amount, qmsPriceUsdc)}</span>
             )}
           </span>
-          <span>{shortAddress(offer.buyer)}</span>
+          <span>
+            <UserBadge address={offer.buyer} size={22} />
+          </span>
           <span className="muted small">
             {offer.madeAt ? relativeTime(offer.madeAt) : "—"}
           </span>
-        </button>
+        </div>
       ))}
     </div>
   );
@@ -154,6 +160,8 @@ export function HoldersPanel({
   /** True when owners come from ownerOf reads, false from activity. */
   exact: boolean;
 }) {
+  useProfiles(holders.map((h) => h.address));
+
   if (loading) return <p className="muted">Loading holders…</p>;
   if (error)
     return <p className="notice">Holders are unavailable right now (RPC did not respond).</p>;
@@ -169,7 +177,7 @@ export function HoldersPanel({
       </p>
       <div className="activity-table" role="table" aria-label="Holders">
         <div className="data-row holders-row activity-header muted small">
-          <span>Wallet</span>
+          <span>User</span>
           <span>Owned</span>
           <span>% owned</span>
           <span>Items</span>
@@ -180,14 +188,7 @@ export function HoldersPanel({
             floorWei !== undefined ? floorWei * BigInt(holder.tokenIds.length) : undefined;
           return (
             <div key={holder.address} className="data-row holders-row">
-              <a
-                href={explorerAddressUrl(holder.address)}
-                target="_blank"
-                rel="noreferrer"
-                title={holder.address}
-              >
-                {shortAddress(holder.address)}
-              </a>
+              <UserBadge address={holder.address} size={24} />
               <span>
                 <strong>{holder.tokenIds.length}</strong>
               </span>

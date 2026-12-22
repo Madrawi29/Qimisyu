@@ -19,6 +19,7 @@ import {
   volumeStats,
 } from "@/lib/collectionInsights";
 import { collectionStats, formatQms } from "@/lib/marketStats";
+import { useProfile } from "@/lib/profiles";
 import { useActivity } from "@/lib/useActivity";
 import { useMarketStats } from "@/lib/useMarketStats";
 import { NftArt } from "./NftArt";
@@ -61,6 +62,8 @@ interface CardData {
   href?: string;
   external?: boolean;
   yours?: boolean;
+  /** Collection owner wallet (launched collections), for the badge label. */
+  owner?: string;
   floor?: bigint;
   topOffer?: bigint;
   listedCount?: number;
@@ -94,19 +97,22 @@ function countOrDash(n: number | undefined, error: boolean, loading: boolean): s
 }
 
 function CollectionCard({ card, loading }: { card: CardData; loading: boolean }) {
+  const ownerProfile = useProfile(card.yours ? card.owner : undefined);
   const body = (
     <>
       <div className="directory-art">
         <NftArt tokenId={1} hue={card.yours ? 160 : 262} />
         <span className="badge badge-chain">QMS TESTNET</span>
-        {card.yours && <span className="badge badge-yours">YOURS</span>}
+        {card.yours && (
+          <span className="badge badge-yours">{ownerProfile?.name || "YOURS"}</span>
+        )}
       </div>
       <div className="directory-body">
         <div className="directory-name">
           {card.name}
           {card.symbol && <span className="muted"> · {card.symbol}</span>}
         </div>
-        <div className="muted small">{shortAddress(card.address)}</div>
+        <div className="muted small">Contract {shortAddress(card.address)}</div>
         <div className="directory-stats">
           <Stat label="Floor" value={qmsOrDash(card.floor, card.statsError, loading)} />
           <Stat label="Top offer" value={qmsOrDash(card.topOffer, card.statsError, loading)} />
@@ -318,6 +324,7 @@ export function CollectionsDirectory() {
             href: explorerAddressUrl(c.address),
             external: true,
             yours: true,
+            owner: c.owner,
           }),
         ),
     ];

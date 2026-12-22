@@ -355,3 +355,242 @@ export const qimisyuMarketplaceAbi = [
     ],
   },
 ] as const;
+
+/**
+ * QimisyuProfiles — username + avatar registry, live on QMS Testnet since
+ * 2026-12-23 (see QIMISYU_CONTRACTS.profiles in lib/config.ts). Names are
+ * unique case-insensitively; renaming releases the old name.
+ */
+export const qimisyuProfilesAbi = [
+  {
+    type: "function",
+    name: "setProfile",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "name",
+        type: "string"
+      },
+      {
+        name: "avatar",
+        type: "string"
+      }
+    ],
+    outputs: []
+  },
+  {
+    type: "function",
+    name: "getProfile",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "user",
+        type: "address"
+      }
+    ],
+    outputs: [
+      {
+        name: "name",
+        type: "string"
+      },
+      {
+        name: "avatar",
+        type: "string"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "resolveName",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "name",
+        type: "string"
+      }
+    ],
+    outputs: [
+      {
+        name: "",
+        type: "address"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "hasProfile",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "user",
+        type: "address"
+      }
+    ],
+    outputs: [
+      {
+        name: "",
+        type: "bool"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "nameOf",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "user",
+        type: "address"
+      }
+    ],
+    outputs: [
+      {
+        name: "",
+        type: "string"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "owner",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      {
+        name: "",
+        type: "address"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "paused",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      {
+        name: "",
+        type: "bool"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "setPaused",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "paused_",
+        type: "bool"
+      }
+    ],
+    outputs: []
+  },
+  {
+    type: "function",
+    name: "transferOwnership",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "newOwner",
+        type: "address"
+      }
+    ],
+    outputs: []
+  },
+  {
+    type: "function",
+    name: "MIN_NAME_LENGTH",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      {
+        name: "",
+        type: "uint256"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "MAX_NAME_LENGTH",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      {
+        name: "",
+        type: "uint256"
+      }
+    ]
+  },
+  {
+    type: "function",
+    name: "MAX_AVATAR_LENGTH",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      {
+        name: "",
+        type: "uint256"
+      }
+    ]
+  },
+  {
+    type: "event",
+    name: "ProfileUpdated",
+    inputs: [
+      {
+        name: "user",
+        type: "address",
+        indexed: true
+      },
+      {
+        name: "name",
+        type: "string",
+        indexed: false
+      },
+      {
+        name: "avatar",
+        type: "string",
+        indexed: false
+      }
+    ]
+  },
+  {
+    type: "event",
+    name: "OwnershipTransferred",
+    inputs: [
+      {
+        name: "previousOwner",
+        type: "address",
+        indexed: true
+      },
+      {
+        name: "newOwner",
+        type: "address",
+        indexed: true
+      }
+    ]
+  },
+  {
+    type: "event",
+    name: "Paused",
+    inputs: [
+      {
+        name: "account",
+        type: "address",
+        indexed: true
+      }
+    ]
+  },
+  {
+    type: "event",
+    name: "Unpaused",
+    inputs: [
+      {
+        name: "account",
+        type: "address",
+        indexed: true
+      }
+    ]
+  }
+] as const;

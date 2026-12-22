@@ -410,3 +410,70 @@ code { background: var(--surface-2); padding: 2px 7px; border-radius: 6px; font-
   .brand { letter-spacing: 0.06em; }
   .header-actions .btn { padding: 9px 11px; }
 }
+
+/* User profiles (on-chain username + avatar) */
+.user-avatar {
+  border-radius: 50%; object-fit: cover; flex: none; display: inline-block;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.user-badge {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  color: var(--text); font-weight: 600; vertical-align: middle;
+}
+a.user-badge:hover { text-decoration: none; color: var(--accent-2); }
+.user-badge-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;
+}
+.wallet-chip { font-family: inherit; }
+.wallet-chip .user-badge-name { max-width: 130px; }
+a.wallet-chip:hover { text-decoration: none; border-color: var(--accent); }
+
+.profile-head {
+  display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
+  padding: 30px 0 6px;
+}
+.profile-head .user-avatar { border-width: 2px; }
+.profile-head-text { min-width: 0; flex: 1; }
+.profile-head-text h1 { margin-bottom: 6px; word-break: break-word; }
+.profile-address-small {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  color: var(--muted); font-size: 0.85rem; font-family: ui-monospace, monospace;
+}
+.profile-form { display: grid; gap: 18px; margin-top: 16px; }
+.profile-form label { display: grid; gap: 6px; font-size: 0.92rem; font-weight: 600; }
+.profile-form input { width: 100%; }
+.field-hint { color: var(--muted); font-size: 0.85rem; font-weight: 400; line-height: 1.5; }
+.field-ok { color: var(--ok); font-size: 0.85rem; font-weight: 600; }
+.field-error { color: var(--error); font-size: 0.85rem; font-weight: 600; }
+.preset-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 10px;
+}
+.preset-option {
+  appearance: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 10px 6px; cursor: pointer; color: var(--muted);
+  display: grid; justify-items: center; gap: 6px; font-size: 0.72rem; font-weight: 600;
+}
+.preset-option:hover { border-color: var(--accent); color: var(--text); }
+.preset-option-selected { border-color: var(--accent-2); color: var(--text); background: var(--surface-2); }
+.avatar-mode-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-preview {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px;
+}
+.profile-preview .preview-name { font-size: 1.25rem; font-weight: 800; }
+.offers-item-button {
+  appearance: none; background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--text); font: inherit; text-align: left; min-width: 0;
+}
+.offers-item-button:hover { color: var(--accent-2); }
+
+@media (max-width: 640px) {
+  .profile-head { gap: 16px; padding-top: 18px; }
+  .profile-head .user-avatar { width: 72px !important; height: 72px !important; }
+  .preset-grid { grid-template-columns: repeat(4, 1fr); }
+  .user-badge-name { max-width: 120px; }
+  .wallet-chip .user-badge-name { max-width: 92px; }
+}
+.badge-yours { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

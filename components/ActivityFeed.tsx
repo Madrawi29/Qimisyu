@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { NftArt } from "@/components/NftArt";
-import { explorerAddressUrl, explorerTxUrl, shortAddress } from "@/lib/config";
+import { UserBadge } from "@/components/UserBadge";
+import { explorerTxUrl } from "@/lib/config";
+import { useProfiles } from "@/lib/profiles";
 import { DEMO_NFTS } from "@/lib/demo";
 import type { ActivityItem, ActivityType } from "@/lib/activity";
 import { formatQms } from "@/lib/marketStats";
@@ -57,17 +59,14 @@ export function relativeTime(date: Date): string {
 
 function AddressCell({ address }: { address?: string }) {
   if (!address) return <span className="muted">—</span>;
-  return (
-    <a href={explorerAddressUrl(address)} target="_blank" rel="noreferrer" title={address}>
-      {shortAddress(address)}
-    </a>
-  );
+  return <UserBadge address={address} size={22} />;
 }
 
 export function ActivityFeed({
   qmsPriceUsdc,
   tokenIds,
   tokenId,
+  address,
   scopeLabel,
   compact = false,
 }: {
@@ -76,6 +75,8 @@ export function ActivityFeed({
   tokenIds?: number[];
   /** Restrict to a single token (item modal). */
   tokenId?: number;
+  /** Restrict to activity involving this wallet (public profile). */
+  address?: string;
   scopeLabel?: string;
   compact?: boolean;
 }) {
@@ -85,6 +86,12 @@ export function ActivityFeed({
   const visible = useMemo(() => {
     let list = items ?? [];
     if (tokenId !== undefined) list = list.filter((i) => i.tokenId === BigInt(tokenId));
+    if (address !== undefined) {
+      const wanted = address.toLowerCase();
+      list = list.filter(
+        (i) => i.from?.toLowerCase() === wanted || i.to?.toLowerCase() === wanted,
+      );
+    }
     if (tokenIds !== undefined) {
       const allowed = new Set(tokenIds.map(String));
       list = list.filter((i) => allowed.has(i.tokenId.toString()));
@@ -92,7 +99,10 @@ export function ActivityFeed({
     const types = FILTERS.find((f) => f.key === filter)?.types;
     if (types) list = list.filter((i) => types.includes(i.type));
     return compact ? list.slice(0, 10) : list;
-  }, [items, filter, tokenIds, tokenId, compact]);
+  }, [items, filter, tokenIds, tokenId, address, compact]);
+
+  // Warm the profile cache for every From/To in view (one batch read).
+  useProfiles(visible.flatMap((i) => [i.from, i.to]));
 
   return (
     <section className="activity" aria-label="Activity">

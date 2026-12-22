@@ -99,6 +99,10 @@ export const QIMISYU_CONTRACTS = {
   genesisCollection:
     envAddress(process.env.NEXT_PUBLIC_QIMISYU_GENESIS_COLLECTION) ??
     ("0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e" as Address),
+  /** Username + avatar registry (QimisyuProfiles), live since 2026-12-23. */
+  profiles:
+    envAddress(process.env.NEXT_PUBLIC_QIMISYU_PROFILES) ??
+    ("0x59a6b53869041f27949edddcdff281ea1e8e82b7" as Address),
 };
 
 export const NFT_CONTRACTS_DEPLOYED = Boolean(
