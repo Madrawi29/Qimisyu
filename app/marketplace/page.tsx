@@ -1,5 +1,5 @@
-import { MarketplaceGrid } from "@/components/MarketplaceGrid";
+import { CollectionsDirectory } from "@/components/CollectionsDirectory";
 
 export default function MarketplacePage() {
-  return <MarketplaceGrid heading="Marketplace" />;
+  return <CollectionsDirectory />;
 }
