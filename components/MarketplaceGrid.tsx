@@ -5,7 +5,7 @@ import { ItemModal } from "@/components/ItemModal";
 import { NftCard } from "@/components/NftCard";
 import { GENESIS, NFT_CONTRACTS_DEPLOYED, QIMISYU_CONTRACTS, explorerAddressUrl } from "@/lib/config";
 import { DEMO_NFTS, DEMO_STATS, type DemoNft } from "@/lib/demo";
-import { getQmsPriceUsdc } from "@/lib/amm";
+import { getQmsPriceUsdc } from "@/lib/qwap";
 
 type SortKey = "price-asc" | "price-desc" | "rarity" | "token";
 type FilterKey = "all" | "listed" | "unlisted";

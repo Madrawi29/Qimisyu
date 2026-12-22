@@ -61,7 +61,7 @@ export default function OpenGraphImage() {
             The quantum-ready NFT marketplace on QMS
           </div>
           <div style={{ fontSize: 30, color: "#67e8f9", marginTop: 30 }}>
-            Launchpad · Marketplace · Swap · QIMISYU AMM
+            Launchpad · Marketplace · Swap via QWAP
           </div>
         </div>
       </div>

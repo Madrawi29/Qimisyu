@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://qimisyu.vercel.app"),
   title: "QIMISYU — The quantum-ready NFT marketplace on QMS",
   description:
-    "Launch, mint, buy and sell NFTs on QMS Testnet, with token swap in QIMISYU's own AMM. Quantum-ready: post-quantum consensus and finality, honest about what is live today.",
+    "Launch, mint, buy and sell NFTs on QMS Testnet, with token swap powered by QWAP. Quantum-ready: post-quantum consensus and finality, honest about what is live today.",
   openGraph: {
     title: "QIMISYU — The quantum-ready NFT marketplace on QMS",
     description:
-      "Launch, mint, buy and sell NFTs on QMS Testnet, with token swap in QIMISYU's own AMM.",
+      "Launch, mint, buy and sell NFTs on QMS Testnet, with token swap powered by QWAP.",
     url: "https://qimisyu.vercel.app",
     siteName: "QIMISYU",
     type: "website",
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "QIMISYU — The quantum-ready NFT marketplace on QMS",
     description:
-      "Launch, mint, buy and sell NFTs on QMS Testnet, with token swap in QIMISYU's own AMM.",
+      "Launch, mint, buy and sell NFTs on QMS Testnet, with token swap powered by QWAP.",
   },
 };
 
@@ -40,7 +40,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             QMS consensus and finality are post-quantum; wallet accounts still use standard
             Ethereum signatures today, so we never claim your wallet is quantum-proof yet.
             <br />
-            Testnet only — test QMS, tUSDC and tUSDT have no monetary value. Swap runs on the QIMISYU AMM.
+            Testnet only — test QMS, USDC and USDT have no monetary value. Swap powered by{" "}
+            <a href="https://testnet.qwap.xyz/" target="_blank" rel="noreferrer">
+              QWAP
+            </a>
+            .
           </footer>
           </SecurityGate>
         </WalletProvider>

@@ -9,9 +9,8 @@
 🌐 Live app: **https://qimisyu.vercel.app**
 
 Launchpad + NFT marketplace (Magic Eden style) + token swap, built for
-**QMS Testnet**. Swap runs on **QIMISYU's own AMM** (`QimisyuAMM` +
-`QimisyuWQMS` + Qimisyu test stablecoins tUSDC/tUSDT) — QMS docs define no
-official swap, so QIMISYU does not route through a third-party DEX.
+**QMS Testnet**. Swap is powered by the existing **QWAP** DEX — QIMISYU does
+not run its own AMM or fragment liquidity.
 
 > Honest positioning: QMS consensus (proof-of-useful-work) is quantum-resistant
 > by design and its finality layer uses post-quantum signatures, so finalized
@@ -24,8 +23,8 @@ official swap, so QIMISYU does not route through a third-party DEX.
 
 | Area | State |
 | --- | --- |
-| Swap QMS ↔ tUSDC/tUSDT on the QIMISYU AMM | **Live** on QMS Testnet since 2026-12-22; pools seeded at the reference spot price |
-| QMS price in tUSDC, wallet balances | Read on-chain from the QIMISYU AMM |
+| Swap QMS ↔ test USDC/USDT via QWAP Router | **Live** (quotes, approve, execution, PQ-finality status) |
+| QMS price in USDC, wallet balances | **Live** (read on-chain, no wallet needed for price) |
 | NFT contracts (`QimisyuCollection`, `QimisyuMarketplace`) | **Live on QMS Testnet + source-verified on QMSScan** (addresses below) |
 | Mint / list / buy / offer UI | **Live** against the deployed contracts; Genesis mint is Public (0.5 QMS, supply 1,000, max 5/wallet) |
 | Indexer, Creator Studio, rankings, sweep/cart | MVP 2 (contracts already emit the events an indexer needs) |
@@ -48,27 +47,23 @@ official swap, so QIMISYU does not route through a third-party DEX.
 - QMS docs recommend a +20% gas-estimate buffer on busy networks — the
   frontend and deploy script apply it automatically
 
-### QIMISYU AMM (own swap stack)
+### QWAP integration (verified on-chain + verified ABI on QMSScan)
 
-- `contracts/QimisyuAMM.sol` — one-contract multi-pool constant-product AMM,
-  0.3% fee to LPs, Uniswap V2 style functions (`swapExactETHForTokens`,
-  `addLiquidityETH`, `getAmountsOut`, ...), LP shares tracked internally,
-  minimum-liquidity lock, reentrancy guard, owner pause for swaps/adds
-  (removing liquidity is never paused).
-- `contracts/QimisyuWQMS.sol` — wrapped native QMS (WETH9 style).
-- `contracts/QimisyuTestToken.sol` — clearly-labelled test stablecoins
-  **tUSDC** / **tUSDT** (6 decimals) fixed supply, no faucet — obtained by swapping QMS on the AMM.
-- Deploy: `ignition/modules/QimisyuAMM.ts` (WQMS, tUSDC, tUSDT, AMM;
-  `OWNER_ADDRESS` handover last). Liquidity seeding is a separate step
-  after deploy. Then set `NEXT_PUBLIC_QIMISYU_AMM`,
-  `NEXT_PUBLIC_QIMISYU_WQMS`, `NEXT_PUBLIC_QIMISYU_TUSDC` and
-  `NEXT_PUBLIC_QIMISYU_TUSDT` — until all four are set, the Swap page
-  shows "AMM deploying" and sends no transactions.
-- Local proof: `npx hardhat run scripts/test-amm.ts` (faucet, seed
-  2 QMS + 1 tUSDC, quotes, swaps both ways, multi-hop, remove liquidity).
+- App: https://testnet.qwap.xyz/
+- Router: `0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1`
+- Factory: `0x2654735749D263ae355565a448d75c7D4184646b` (191 pairs at check time)
+- WQMS: `0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34`
+- Test USDC (6dp): `0xDd4D61DF875cc613E1372c78827a5F4C2741bf11`
+- Test USDT (6dp): `0x5d1386fc130143f92511bc2d18124d3e414ed429`
 
-After any future testnet reset, redeploy the AMM stack, re-seed, and
-update the four env addresses (`lib/config.ts` is the single source).
+ABI quirks that matter (from the verified `QwapRouter` contract): the
+wrapped-native getter is **`WQMS()`**, not `WETH()` (`WETH()` reverts), while
+swap functions keep Uniswap V2 ETH naming — `swapExactETHForTokens`,
+`swapExactTokensForETH`, `swapExactTokensForTokens`, `getAmountsOut`.
+
+⚠️ Pre-reset (Testnet 1) QWAP addresses are dead. After any future testnet
+reset, re-verify router/factory/token addresses on-chain and update
+`lib/config.ts` (single source of truth).
 
 ## Run locally
 
@@ -201,8 +196,8 @@ You need a **throwaway testnet wallet** — never a wallet holding real funds.
    of deployment: `npm run deploy:qms -- --verify`.
 
 If the testnet resets again, re-run the deploy (fresh Ignition deployment)
-and update the env addresses (NFT contracts + the four AMM addresses
-in `lib/config.ts`).
+and update the two env addresses (and re-verify QWAP addresses in
+`lib/config.ts`).
 
 > Alternative: `npm run deploy:qms:viem` runs the older viem deploy script
 > (`scripts/deploy.ts`) with the same parameters. Hardhat is the primary,
@@ -210,7 +205,7 @@ in `lib/config.ts`).
 
 ## Security notes (testnet)
 
-- Test QMS/tUSDC/tUSDT have **no monetary value**. Never send real funds to
+- Test QMS/USDC/USDT have **no monetary value**. Never send real funds to
   testnet addresses, and never share a seed phrase or private key — QMS and
   QIMISYU will never ask for one.
 - Always verify collection contract addresses on QMSScan before minting or

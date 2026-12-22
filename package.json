@@ -6,7 +6,7 @@
     "solc": "0.8.34",
     "viem": "2.48.7"
   },
-  "description": "QIMISYU — the quantum-ready NFT marketplace on QMS Testnet. Launchpad, marketplace and swap on its own AMM.",
+  "description": "QIMISYU — the quantum-ready NFT marketplace on QMS Testnet. Launchpad, marketplace and QWAP-powered swap.",
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
     "@types/node": "25.6.0",

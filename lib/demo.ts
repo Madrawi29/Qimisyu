@@ -2,7 +2,7 @@
  * Seed demo data for the Qimisyu Genesis collection.
  * Used ONLY while the QIMISYU contracts are not deployed yet, and always
  * labelled as demo in the UI. Swap quotes, balances and swap execution are
- * live against the QIMISYU AMM on QMS Testnet regardless.
+ * live against QWAP / QMS Testnet regardless.
  */
 
 export interface DemoNft {
