@@ -368,16 +368,6 @@ export function CollectionsDirectory() {
         {cards.map((card) => (
           <CollectionCard key={card.key} card={card} loading={loading} />
         ))}
-        <Link href="/launch" className="directory-card directory-cta">
-          <div className="directory-body">
-            <div className="directory-name">Launch your collection</div>
-            <p className="muted">
-              Deploy your own NFT collection on QMS Testnet from your wallet —
-              you own the contract, royalties, and mint proceeds.
-            </p>
-            <span className="btn btn-primary">Launch</span>
-          </div>
-        </Link>
       </div>
 
       {launched.length === 0 && (

@@ -9,7 +9,7 @@ const NAV = [
   { href: "/", label: "Home" },
   { href: "/launchpad", label: "Launchpad" },
   { href: "/launch", label: "Launch" },
-  { href: "/marketplace", label: "Marketplace" },
+  { href: "/marketplace", label: "Marketplace", shortLabel: "Market" },
   { href: "/swap", label: "Swap" },
   { href: "/profile", label: "Profile" },
 ];
@@ -45,8 +45,9 @@ export function Header() {
           ))}
         </nav>
         <div className="header-actions">
-          <a className="btn btn-ghost" href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">
-            Get Test QMS
+          <a className="btn btn-ghost faucet-btn" href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">
+            <span className="faucet-full">Get Test QMS</span>
+            <span className="faucet-short">Faucet</span>
           </a>
           {address ? (
             onQms ? (
@@ -66,6 +67,17 @@ export function Header() {
           )}
         </div>
       </header>
+      <nav className="bottom-nav" aria-label="Primary">
+        {NAV.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={pathname === item.href ? "bottom-nav-link active" : "bottom-nav-link"}
+          >
+            {"shortLabel" in item ? item.shortLabel : item.label}
+          </Link>
+        ))}
+      </nav>
     </>
   );
 }

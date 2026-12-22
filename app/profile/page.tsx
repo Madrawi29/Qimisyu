@@ -11,6 +11,7 @@ import {
   QMS_FAUCET_URL,
   explorerAddressUrl,
   publicClient,
+  shortAddress,
 } from "@/lib/config";
 import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
 import { getQmsPriceUsdc } from "@/lib/qwap";
@@ -21,6 +22,7 @@ export default function ProfilePage() {
   const [qmsPrice, setQmsPrice] = useState<number | undefined>();
   const [ownedIds, setOwnedIds] = useState<number[] | undefined>();
   const [selected, setSelected] = useState<DemoNft | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     getQmsPriceUsdc().then(setQmsPrice).catch(() => undefined);
@@ -90,7 +92,20 @@ export default function ProfilePage() {
     <>
       <section className="hero">
         <p className="eyebrow">Profile</p>
-        <h1 style={{ fontSize: "1.6rem", wordBreak: "break-all" }}>{address}</h1>
+        <h1 className="profile-address">
+          <span title={address}>{shortAddress(address)}</span>
+          <button
+            className="btn btn-ghost copy-btn"
+            onClick={() => {
+              void navigator.clipboard?.writeText(address).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              });
+            }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </h1>
         <p>
           {onQms ? "Connected to QMS Testnet (chain ID 19480)." : "Wallet is on a different network."}{" "}
           <a href={explorerAddressUrl(address)} target="_blank" rel="noreferrer">
