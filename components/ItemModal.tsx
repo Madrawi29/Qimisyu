@@ -148,7 +148,7 @@ export function ItemModal({
   }
 
   async function buy(): Promise<`0x${string}`> {
-    if (!walletClient || !marketplace || !collection || nft.priceQms === null) {
+    if (!walletClient || !marketplace || !collection) {
       throw new Error("Wallet or contracts not ready.");
     }
     // Read the live listing price instead of trusting demo data.
