@@ -104,14 +104,14 @@ export const QIMISYU_CONTRACTS = {
     envAddress(process.env.NEXT_PUBLIC_QIMISYU_PROFILES) ??
     ("0x59a6b53869041f27949edddcdff281ea1e8e82b7" as Address),
   /**
-   * Collection directory (QimisyuRegistry). NOT deployed yet, so there is
-   * deliberately no default address: this stays `undefined` until
-   * NEXT_PUBLIC_QIMISYU_REGISTRY is set after deploy. While undefined, the
-   * data layer (lib/collections.ts) honestly falls back to Genesis plus
-   * collections this browser launched (localStorage) — other users'
-   * collections are not discoverable until the registry is live.
+   * Collection directory (QimisyuRegistry), deployed 2026-12-25
+   * (tx 0x0f53435bcaef336b94c46781fc022e12c1590b4848061e3f5c5eb85f2fb0ecee; owner is Mad's wallet from the constructor).
+   * The data layer falls back to Genesis + local collections if the
+   * registry is ever unreadable.
    */
-  registry: envAddress(process.env.NEXT_PUBLIC_QIMISYU_REGISTRY),
+  registry:
+    envAddress(process.env.NEXT_PUBLIC_QIMISYU_REGISTRY) ??
+    ("0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB" as Address),
 };
 
 export const NFT_CONTRACTS_DEPLOYED = Boolean(

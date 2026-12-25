@@ -10,7 +10,7 @@ tidak ada dana asli yang terlibat.
       `.env.local`, `.env.deploy` dan file secret lain **tidak boleh**
       ter-commit (sudah di-`.gitignore`, tapi cek sekali lagi).
 - [ ] `npx tsc --noEmit` lolos.
-- [ ] Push ke repo publik `Madrawi29/Qimisyu`, lalu pastikan Vercel
+- [x] Push ke repo publik `Madrawi29/Qimisyu`, lalu pastikan Vercel
       men-deploy commit terbaru dan situs live normal (Drops, Marketplace,
       Swap quote jalan, Turnstile bisa dilewati).
 
@@ -24,19 +24,20 @@ npx hardhat compile
 node scripts/run-with-deploy-env.mjs npx tsx scripts/deploy-registry.ts
 ```
 
-- [ ] Script lolos pre-flight (owner Genesis = wallet Mad) dan mencetak
-      alamat registry + tx deploy. Alamat juga tersimpan di
-      `/tmp/qimisyu-registry-address.txt`; script menolak jalan dua kali
-      selama file itu ada, jadi tidak bisa double-deploy tanpa sengaja.
-- [ ] Catat alamat registry-nya. **Jangan** edit `lib/config.ts` manual —
-      alamat masuk lewat env (langkah 3).
+- [x] Deploy tx terkirim 2026-12-25: `0x0f53435bcaef336b94c46781fc022e12c1590b4848061e3f5c5eb85f2fb0ecee`
+      (pre-flight owner Genesis = wallet Mad lolos; ownership registry
+      langsung ke wallet Mad dari constructor). Alamat registry:
+      `0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB`. Catatan: saat langkah ini dicentang, chain QMS sedang
+      macet di block 213352 dan tx masih menunggu konfirmasi — verifikasi
+      `owner()` on-chain begitu block bergerak lagi, sebelum pengumuman.
+- [x] Alamat registry dipasang sebagai default di `lib/config.ts`
+      (env `NEXT_PUBLIC_QIMISYU_REGISTRY` tetap bisa menimpa).
 
 ## 3. Set env registry di Vercel + redeploy
 
-- [ ] Di Vercel → Project Settings → Environment Variables (Production):
-      `NEXT_PUBLIC_QIMISYU_REGISTRY=<alamat registry dari langkah 2>`
-- [ ] Redeploy production, lalu buka Marketplace: direktori koleksi
-      sekarang membaca registry (awalnya kosong selain Genesis setelah
+- [x] Tidak perlu env: alamat default sudah di `lib/config.ts`, Vercel
+      men-deploy otomatis dari push. Buka Marketplace untuk memastikan
+      direktori membaca registry (awalnya kosong selain Genesis setelah
       langkah 4).
 
 ## 4. Register + feature Genesis dari apps

@@ -108,8 +108,14 @@ async function main() {
   const deployGas = buffered(await publicClient.estimateGas({ account, data: deployData }));
   const deployTx = await walletClient.deployContract({
     abi: artifact.abi, bytecode: artifact.bytecode, args: [OWNER], gas: deployGas,
+    // QMS txpool was full at the default ~0.1 gwei priority fee on 2026-12-25;
+    // 50 gwei priority (max ~0.09 QMS for this deploy) jumps the queue.
+    maxPriorityFeePerGas: 50_000_000_000n,
+    maxFeePerGas: 60_000_000_000n,
   });
-  const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployTx });
+  writeFileSync("/tmp/qimisyu-registry-pending-tx.txt", deployTx + "\n");
+  console.log(`Deploy tx submitted: ${deployTx} (waiting up to 10 min for confirmation)`);
+  const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployTx, timeout: 600_000, pollingInterval: 5_000 });
   if (deployReceipt.status !== "success" || !deployReceipt.contractAddress) {
     throw new Error(`Deploy tx ${deployTx} failed.`);
   }

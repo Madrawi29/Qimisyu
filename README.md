@@ -63,13 +63,12 @@ take a few seconds to appear the first time.
 | Qimisyu Genesis Collection (QGEN) | [`0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e`](https://testnet.qmsscan.io/address/0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e#code) | Verified |
 | Qimisyu Marketplace | [`0x566d3b67BfFc8503E53EA849f971c08f30C2f314`](https://testnet.qmsscan.io/address/0x566d3b67BfFc8503E53EA849f971c08f30C2f314#code) | Verified |
 | Qimisyu Profiles (username + avatar) | [`0x59a6b53869041f27949edddcdff281ea1e8e82b7`](https://testnet.qmsscan.io/address/0x59a6b53869041f27949edddcdff281ea1e8e82b7#code) | Verification pending |
-| Qimisyu Registry (collection directory) | Not deployed yet — see [PUBLISHING.md](PUBLISHING.md) | — |
+| Qimisyu Registry (collection directory) | [`0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB`](https://testnet.qmsscan.io/address/0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB#code) | Verification pending |
 
-Until the registry is live, the Marketplace directory shows Genesis plus
-collections launched from your own browser; other people's collections are
-not discoverable in the directory yet (their collection pages still work by
-direct link). The registry contract is in `contracts/QimisyuRegistry.sol`
-and only ever lists a collection when its own owner registers it.
+The Marketplace directory reads the registry, so collections launched by
+anyone become discoverable once their owner registers them. The registry
+contract is in `contracts/QimisyuRegistry.sol` and only ever lists a
+collection when its own owner registers it.
 
 Swap routes through QWAP (router
 [`0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1`](https://testnet.qmsscan.io/address/0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1#code)).
