@@ -6,7 +6,8 @@
 
 **The quantum-ready NFT marketplace on QMS.**
 
-🌐 Live app: **https://qimisyu.vercel.app**
+🌐 Live site: **https://qimisyu.vercel.app** (landing page; the app itself
+starts at **https://qimisyu.vercel.app/drops**)
 
 QIMISYU is an NFT marketplace and launchpad for **QMS Testnet**: launch your
 own collection, mint, list, buy and make offers — with token swap powered by
@@ -27,9 +28,9 @@ the existing **QWAP** DEX, so liquidity is not fragmented into a second AMM.
 
 | Menu | What it does |
 | --- | --- |
-| **Drops** | Live and upcoming drops, read from the contracts (mint price, minted/supply, floor, top offer). Empty states are shown honestly, never filled with invented numbers. |
+| **Drops** | Live and upcoming drops, read from the contracts (mint price, minted/supply, floor, top offer). A collection with a future on-chain launch schedule appears in Upcoming Drops automatically and moves to Live when its time arrives. Empty states are shown honestly, never filled with invented numbers. |
 | **Launchpad** | The Qimisyu Genesis drop: mint (0.5 QMS, supply 1,000, max 5 per wallet, public phase). |
-| **Launch** | Deploy your own ERC-721 collection from your wallet — name, symbol, supply, mint price, per-wallet limit, royalty (max 20%), metadata base URI, optional public mint right away. |
+| **Launch** | Deploy your own ERC-721 collection from your wallet — name, symbol, supply, mint price, per-wallet limit, royalty (max 20%), metadata base URI, and launch timing: open now, schedule a date/time (listed in Upcoming Drops, mint opens automatically), or keep closed. The schedule can be changed later in the Launch dashboard. |
 | **Marketplace** | Browse collections; each collection page has Explore / Items / Offers / Holders / Traits / Activity / Analytics, with floor, top offer and volume read live on-chain. Buy, list, cancel, and escrowed on-chain offers (make / cancel / accept). |
 | **Swap** | QMS ↔ test USDC/USDT through the QWAP router, with quotes, price impact, slippage control and exact-amount approvals. Test USDC/USDT are obtained by swapping — there is no token faucet. The **Get Test QMS** button links to the external QMS faucet for testnet gas. |
 | **Profile** | On-chain username + avatar, your owned/listed items and offers. Public profiles live at `/user/<name>` and never display a wallet address. The header bell shows notifications for your wallet. |
@@ -49,9 +50,10 @@ the remainder goes to the seller. Fees are shown before you confirm.
    `ipfs://<metadata-folder-CID>/` (an `https://` folder URI also works).
    Token metadata is then read from `{baseURI}{tokenId}.json`, so
    double-check the CID — a wrong folder means blank metadata.
-4. Set supply, mint price, per-wallet limit and royalty, choose whether
-   public mint opens immediately, and confirm the deploy transaction.
-   You own the collection contract; mint proceeds and royalties are yours.
+4. Set supply, mint price, per-wallet limit and royalty, choose the launch
+   timing (open now, a scheduled date/time for Upcoming Drops, or closed),
+   and confirm the deploy transaction. You own the collection contract;
+   mint proceeds and royalties are yours.
 
 Metadata is read through the public `ipfs.io` gateway, so a cold CID can
 take a few seconds to appear the first time.

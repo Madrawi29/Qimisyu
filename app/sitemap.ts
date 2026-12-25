@@ -21,6 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const origin = siteOrigin();
   const routes = [
     "",
+    "/drops",
     "/launchpad",
     "/launch",
     "/marketplace",

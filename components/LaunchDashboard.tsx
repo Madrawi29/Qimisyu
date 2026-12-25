@@ -23,6 +23,7 @@ import {
   type CollectionInfo,
 } from "@/lib/collections";
 import { QIMISYU_CONTRACTS, publicClient } from "@/lib/config";
+import { formatMintStart, toDateTimeLocalValue } from "@/lib/drops";
 import { friendlyError } from "@/lib/errors";
 import { formatQms } from "@/lib/marketStats";
 import {
@@ -280,6 +281,13 @@ function ManageCollection({
   const [royaltyPct, setRoyaltyPct] = useState("");
   const [royaltyReceiver, setRoyaltyReceiver] = useState<Address | undefined>();
   const [baseUri, setBaseUri] = useState(info.baseURI);
+  const [scheduleAt, setScheduleAt] = useState(() =>
+    toDateTimeLocalValue(
+      info.mintStartsAt && info.mintStartsAt > 0
+        ? info.mintStartsAt
+        : Math.floor(Date.now() / 1000) + 3600,
+    ),
+  );
   const [description, setDescription] = useState(info.description);
   const [bannerUri, setBannerUri] = useState("");
   const [balanceWei, setBalanceWei] = useState<bigint | undefined>();
@@ -296,6 +304,11 @@ function ManageCollection({
   const registryFieldsSeeded = useRef(false);
 
   useEffect(() => setFeatured(info.featured), [info.featured]);
+  useEffect(() => {
+    if (info.mintStartsAt && info.mintStartsAt > 0) {
+      setScheduleAt(toDateTimeLocalValue(info.mintStartsAt));
+    }
+  }, [info.mintStartsAt]);
 
   const loadExtra = useCallback(async (forceRegistryFields = false) => {
     const [balance, royalty, registryEntry] = await Promise.allSettled([
@@ -476,6 +489,65 @@ function ManageCollection({
     );
   }
 
+  async function saveSchedule() {
+    const parsed = scheduleAt ? new Date(scheduleAt).getTime() : NaN;
+    if (!Number.isFinite(parsed)) return setError("Pick the launch date and time.");
+    if (parsed <= Date.now() + 60_000) {
+      return setError("Launch time must be at least a minute from now.");
+    }
+    const startsAt = Math.floor(parsed / 1000);
+    if (info.phase === 2) {
+      await run(
+        "schedule",
+        "Set launch schedule",
+        writeCollection("setMintStartsAt", [BigInt(startsAt)]),
+        `Scheduled for ${formatMintStart(startsAt)}. It now shows in Upcoming Drops and mint opens automatically then.`,
+      );
+      return;
+    }
+    // Arm the mint too, otherwise a scheduled-but-closed collection
+    // would never appear in Upcoming Drops or open on its own.
+    if (!walletClient || !address) return setError("Connect your wallet first.");
+    if (!onQms) return setError("Switch your wallet to QMS Testnet first.");
+    setBusy("schedule");
+    setError(undefined);
+    setStatus(undefined);
+    try {
+      const scheduleHash = await writeCollection("setMintStartsAt", [BigInt(startsAt)])();
+      setTxs((prev) => [{ label: "Set launch schedule", hash: scheduleHash }, ...prev]);
+      const scheduleReceipt = await publicClient.waitForTransactionReceipt({ hash: scheduleHash });
+      if (scheduleReceipt.status === "reverted") {
+        throw new Error("The transaction was reverted on-chain.");
+      }
+      const phaseHash = await writeCollection("setPhase", [2])();
+      setTxs((prev) => [{ label: "Arm scheduled mint", hash: phaseHash }, ...prev]);
+      const phaseReceipt = await publicClient.waitForTransactionReceipt({ hash: phaseHash });
+      if (phaseReceipt.status === "reverted") {
+        throw new Error("The transaction was reverted on-chain.");
+      }
+      setStatus(
+        `Scheduled for ${formatMintStart(startsAt)}. It now shows in Upcoming Drops and mint opens automatically then.`,
+      );
+      await onChanged();
+      await loadExtra();
+    } catch (err) {
+      setError(friendlyError(err, "Set launch schedule failed. Please try again."));
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  function clearSchedule() {
+    void run(
+      "schedule",
+      "Clear launch schedule",
+      writeCollection("setMintStartsAt", [0n]),
+      info.phase === 2
+        ? "Schedule cleared — mint is open now."
+        : "Schedule cleared.",
+    );
+  }
+
   function saveRegistryInfo() {
     if (!registry) return;
     if (byteLength(description) > 512) {
@@ -492,15 +564,22 @@ function ManageCollection({
   }
 
   const soldOut = info.maxSupply > 0 && info.totalSupply >= info.maxSupply;
+  const scheduledFuture = Boolean(
+    info.mintStartsAt && info.mintStartsAt > Math.floor(Date.now() / 1000),
+  );
   const phaseLabel = soldOut
     ? "Sold out"
     : info.paused
       ? "Paused"
-      : info.phase === 2
-        ? "Mint open"
-        : info.phase === 1
-          ? "Allowlist"
-          : "Mint closed";
+      : scheduledFuture && info.phase === 2
+        ? "Upcoming drop"
+        : scheduledFuture
+          ? "Scheduled"
+          : info.phase === 2
+            ? "Mint open"
+            : info.phase === 1
+              ? "Allowlist"
+              : "Mint closed";
   const bannerPreview = validateBannerUri(bannerUri).ok
     ? resolveIpfsUrl(bannerUri.trim())
     : "";
@@ -553,6 +632,16 @@ function ManageCollection({
         <div>
           <div className="label">Max per wallet</div>
           <strong>{info.maxPerWallet || "—"}</strong>
+        </div>
+        <div>
+          <div className="label">Launch time</div>
+          <strong>
+            {info.mintStartsAt === undefined
+              ? "Not supported"
+              : info.mintStartsAt > 0
+                ? formatMintStart(info.mintStartsAt)
+                : "No schedule"}
+          </strong>
         </div>
         <div>
           <div className="label">Contract balance</div>
@@ -673,6 +762,51 @@ function ManageCollection({
             </button>
           </span>
         </label>
+      </div>
+
+      <div style={{ display: "grid", gap: 7, marginTop: 18 }}>
+        <label htmlFor={`schedule-${info.address}`} style={{ fontWeight: 600 }}>
+          Launch schedule
+        </label>
+        {info.mintStartsAt === undefined ? (
+          <p className="muted" style={{ margin: 0 }}>
+            This older collection contract has no schedule setting. New
+            collections launched from QIMISYU can be scheduled.
+          </p>
+        ) : (
+          <>
+            <div className="inline-form">
+              <input
+                id={`schedule-${info.address}`}
+                type="datetime-local"
+                value={scheduleAt}
+                min={toDateTimeLocalValue(Math.floor(Date.now() / 1000) + 120)}
+                onChange={(e) => setScheduleAt(e.target.value)}
+              />
+              <button
+                className="btn btn-primary"
+                disabled={disabled || soldOut}
+                onClick={() => void saveSchedule()}
+              >
+                {busy === "schedule"
+                  ? "Working…"
+                  : info.phase === 2
+                    ? "Save schedule"
+                    : "Save schedule + arm mint"}
+              </button>
+              {info.mintStartsAt > 0 && (
+                <button className="btn" disabled={disabled} onClick={clearSchedule}>
+                  Clear schedule
+                </button>
+              )}
+            </div>
+            <p className="muted" style={{ margin: 0 }}>
+              {scheduledFuture
+                ? `Mint opens ${formatMintStart(info.mintStartsAt!)} (${Intl.DateTimeFormat().resolvedOptions().timeZone}). It shows in Upcoming Drops and opens automatically.`
+                : `Pick a future date/time (${Intl.DateTimeFormat().resolvedOptions().timeZone}) and it will show in Upcoming Drops, then open automatically.`}
+            </p>
+          </>
+        )}
       </div>
 
       <div style={{ display: "grid", gap: 7, marginTop: 18 }}>

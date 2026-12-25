@@ -18,6 +18,7 @@ import {
   type CollectionInfo,
 } from "@/lib/collections";
 import { publicClient } from "@/lib/config";
+import { formatCountdown, formatMintStart, isUpcomingDrop } from "@/lib/drops";
 import { friendlyError } from "@/lib/errors";
 import { formatQms } from "@/lib/marketStats";
 import { useWallet, writeWithGasBuffer } from "@/lib/wallet";
@@ -35,11 +36,12 @@ const mintedPerWalletAbi = [
 
 const MAX_SHOWN = 50;
 
-type MintStatus = "open" | "allowlist" | "paused" | "closed" | "sold-out";
+type MintStatus = "open" | "upcoming" | "allowlist" | "paused" | "closed" | "sold-out";
 
 function mintStatus(info: CollectionInfo): MintStatus {
   if (info.maxSupply > 0 && info.totalSupply >= info.maxSupply) return "sold-out";
   if (info.paused) return "paused";
+  if (isUpcomingDrop(info)) return "upcoming";
   if (info.phase === 2) return "open";
   if (info.phase === 1) return "allowlist";
   return "closed";
@@ -47,6 +49,7 @@ function mintStatus(info: CollectionInfo): MintStatus {
 
 const STATUS_LABEL: Record<MintStatus, string> = {
   open: "Mint open",
+  upcoming: "Upcoming",
   allowlist: "Allowlist only",
   paused: "Paused",
   closed: "Mint closed",
@@ -55,10 +58,11 @@ const STATUS_LABEL: Record<MintStatus, string> = {
 
 const STATUS_ORDER: Record<MintStatus, number> = {
   open: 0,
-  allowlist: 1,
-  paused: 2,
-  closed: 3,
-  "sold-out": 4,
+  upcoming: 1,
+  allowlist: 2,
+  paused: 3,
+  closed: 4,
+  "sold-out": 5,
 };
 
 function MintCard({
@@ -169,6 +173,11 @@ function MintCard({
           {info.symbol && <span className="muted"> · {info.symbol}</span>}
         </div>
 
+        {state === "upcoming" && info.mintStartsAt && (
+          <p className="muted" style={{ marginBottom: 0 }}>
+            Mint opens {formatMintStart(info.mintStartsAt)} ({formatCountdown(info.mintStartsAt)})
+          </p>
+        )}
         <div className="kv" style={{ margin: "14px 0" }}>
           <div>
             <div className="label">Price</div>

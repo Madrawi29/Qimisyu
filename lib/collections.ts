@@ -58,6 +58,12 @@ export interface CollectionInfo {
   /** Mint phase: 0 Closed, 1 Allowlist, 2 Public. */
   phase: number;
   paused: boolean;
+  /**
+   * Scheduled mint start (Unix seconds) from the collection contract.
+   * 0 = no schedule. Undefined = older collection contract without
+   * mintStartsAt (e.g. Genesis), so scheduling is not supported there.
+   */
+  mintStartsAt?: number;
   /** On-chain metadata base URI; "" when unset (Genesis today). */
   baseURI: string;
   source: CollectionSource;
@@ -294,12 +300,12 @@ function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
  */
 async function hydrateCollection(seed: CollectionSeed): Promise<CollectionInfo | undefined> {
   const { address } = seed;
-  const read = <T extends "name" | "symbol" | "owner" | "totalSupply" | "maxSupply" | "mintPrice" | "maxPerWallet" | "phase" | "paused" | "baseURI">(
+  const read = <T extends "name" | "symbol" | "owner" | "totalSupply" | "maxSupply" | "mintPrice" | "maxPerWallet" | "phase" | "paused" | "mintStartsAt" | "baseURI">(
     functionName: T,
   ) =>
     publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName });
 
-  const [name, symbol, owner, totalSupply, maxSupply, mintPrice, maxPerWallet, phase, paused, baseURI] =
+  const [name, symbol, owner, totalSupply, maxSupply, mintPrice, maxPerWallet, phase, paused, mintStartsAt, baseURI] =
     await Promise.allSettled([
       read("name"),
       read("symbol"),
@@ -310,6 +316,7 @@ async function hydrateCollection(seed: CollectionSeed): Promise<CollectionInfo |
       read("maxPerWallet"),
       read("phase"),
       read("paused"),
+      read("mintStartsAt"),
       read("baseURI"),
     ]);
 
@@ -331,6 +338,8 @@ async function hydrateCollection(seed: CollectionSeed): Promise<CollectionInfo |
     maxPerWallet: Number(settled(maxPerWallet, BigInt(seed.fallbackMaxPerWallet ?? 0))),
     phase: Number(settled(phase, 0)),
     paused: settled(paused, false),
+    mintStartsAt:
+      mintStartsAt.status === "fulfilled" ? Number(mintStartsAt.value) : undefined,
     baseURI: settled(baseURI, ""),
     source: seed.source,
     registeredAt: seed.registeredAt,

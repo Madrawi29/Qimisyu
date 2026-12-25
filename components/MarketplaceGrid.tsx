@@ -30,6 +30,7 @@ import {
   type CollectionInfo,
 } from "@/lib/collections";
 import { publicClient } from "@/lib/config";
+import { formatCountdown, formatMintStart } from "@/lib/drops";
 import { DEMO_NFTS } from "@/lib/demo";
 import { friendlyError } from "@/lib/errors";
 import { collectionStats, formatQms, refreshMarketStats, summarize } from "@/lib/marketStats";
@@ -684,6 +685,8 @@ interface MintLive {
   maxPerWallet: number;
   phase: number;
   paused: boolean;
+  /** Unix seconds; 0/undefined = no schedule (or older contract). */
+  mintStartsAt?: number;
 }
 
 /**
@@ -711,13 +714,21 @@ function MintPanel({
   const [notice, setNotice] = useState<string>();
   const [txs, setTxs] = useState<TxEntry[]>([]);
   const [confirmPrice, setConfirmPrice] = useState<bigint>();
+  const [nowSeconds, setNowSeconds] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setNowSeconds(Math.floor(Date.now() / 1000)),
+      30_000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     const read = <T extends "totalSupply" | "maxSupply" | "mintPrice" | "maxPerWallet" | "phase" | "paused">(
       functionName: T,
     ) => publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName });
     try {
-      const [totalMinted, maxSupply, mintPriceWei, maxPerWallet, phase, paused] =
+      const [totalMinted, maxSupply, mintPriceWei, maxPerWallet, phase, paused, mintStartsAt] =
         await Promise.all([
           read("totalSupply"),
           read("maxSupply"),
@@ -725,6 +736,10 @@ function MintPanel({
           read("maxPerWallet"),
           read("phase"),
           read("paused"),
+          // Older collections (Genesis) have no schedule function.
+          publicClient
+            .readContract({ address, abi: qimisyuCollectionAbi, functionName: "mintStartsAt" })
+            .catch(() => undefined),
         ]);
       setLive({
         totalMinted: Number(totalMinted),
@@ -733,6 +748,7 @@ function MintPanel({
         maxPerWallet: Number(maxPerWallet),
         phase: Number(phase),
         paused,
+        mintStartsAt: mintStartsAt === undefined ? undefined : Number(mintStartsAt),
       });
       setLoadError(false);
     } catch {
@@ -760,6 +776,10 @@ function MintPanel({
   }, [load]);
 
   const soldOut = Boolean(live && live.maxSupply > 0 && live.totalMinted >= live.maxSupply);
+  const upcoming = Boolean(
+    live && live.phase === 2 && !live.paused && !soldOut &&
+      live.mintStartsAt && live.mintStartsAt > nowSeconds,
+  );
   const remaining = live ? Math.max(0, live.maxSupply - live.totalMinted) : 0;
   const walletRemaining =
     live && live.maxPerWallet > 0
@@ -790,23 +810,30 @@ function MintPanel({
     try {
       // Re-read mint terms at click time; never charge a changed price
       // without an explicit second confirmation.
-      const [mintPriceWei, phase, paused, totalMinted, maxSupply] = await Promise.all([
+      const [mintPriceWei, phase, paused, totalMinted, maxSupply, mintStartsAt] = await Promise.all([
         publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName: "mintPrice" }),
         publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName: "phase" }),
         publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName: "paused" }),
         publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName: "totalSupply" }),
         publicClient.readContract({ address, abi: qimisyuCollectionAbi, functionName: "maxSupply" }),
+        publicClient
+          .readContract({ address, abi: qimisyuCollectionAbi, functionName: "mintStartsAt" })
+          .catch(() => undefined),
       ]);
       const fresh: MintLive = {
         ...live,
         mintPriceWei,
         phase: Number(phase),
         paused,
+        mintStartsAt: mintStartsAt === undefined ? undefined : Number(mintStartsAt),
         totalMinted: Number(totalMinted),
         maxSupply: Number(maxSupply),
       };
       setLive(fresh);
-      if (paused || fresh.phase !== 2 || fresh.totalMinted >= fresh.maxSupply) {
+      const freshUpcoming = Boolean(
+        fresh.mintStartsAt && fresh.mintStartsAt > Math.floor(Date.now() / 1000),
+      );
+      if (paused || fresh.phase !== 2 || freshUpcoming || fresh.totalMinted >= fresh.maxSupply) {
         setConfirmPrice(undefined);
         setNotice(
           paused
@@ -815,7 +842,9 @@ function MintPanel({
               ? "Minting is allowlist only right now."
               : fresh.phase !== 2
                 ? "Minting is closed right now."
-                : "This collection is sold out.",
+                : freshUpcoming
+                  ? `Mint opens ${formatMintStart(fresh.mintStartsAt!)}.`
+                  : "This collection is sold out.",
         );
         return;
       }
@@ -872,8 +901,13 @@ function MintPanel({
           <div className="kv">
             <div>
               <div className="label">Phase</div>
-              <strong>{PHASE_LABELS[live.phase] ?? "Unknown"}</strong>
+              <strong>{upcoming ? "Upcoming" : (PHASE_LABELS[live.phase] ?? "Unknown")}</strong>
               {live.paused && <span className="muted"> · paused</span>}
+              {upcoming && (
+                <span className="muted">
+                  {" "}· opens {formatMintStart(live.mintStartsAt!)} ({formatCountdown(live.mintStartsAt!, nowSeconds)})
+                </span>
+              )}
             </div>
             <div>
               <div className="label">Price</div>
@@ -927,6 +961,10 @@ function MintPanel({
             ) : live.phase === 1 ? (
               <button className="btn" disabled>
                 Allowlist only
+              </button>
+            ) : upcoming ? (
+              <button className="btn" disabled>
+                Opens {formatCountdown(live.mintStartsAt!, nowSeconds)}
               </button>
             ) : !wallet ? (
               <button className="btn btn-primary" onClick={() => void connect()}>

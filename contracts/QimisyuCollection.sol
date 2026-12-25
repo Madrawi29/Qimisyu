@@ -3,7 +3,8 @@ pragma solidity ^0.8.24;
 
 /// @title QimisyuCollection
 /// @notice ERC-721 collection with paid native-QMS mint, allowlist (Merkle) and
-/// public phases, per-wallet limit, and ERC-2981 royalties. No external
+/// public phases, an optional scheduled mint start, per-wallet limit, and
+/// ERC-2981 royalties. No external
 /// dependencies. Built for QMS Testnet: PREVRANDAO is 0 there, so nothing in
 /// this contract uses on-chain randomness; reveal/metadata ordering must be
 /// handled off-chain (commit-reveal) by the creator.
@@ -30,6 +31,10 @@ contract QimisyuCollection {
     uint256 public maxPerWallet;
     uint256 public totalMinted;
     bool public paused;
+    /// @notice Unix timestamp when public/allowlist mint may begin.
+    /// Zero means no schedule: mint is governed by phase/paused alone.
+    /// The owner can move or clear it with setMintStartsAt.
+    uint256 public mintStartsAt;
 
     enum Phase {
         Closed,
@@ -58,6 +63,7 @@ contract QimisyuCollection {
     event Minted(address indexed minter, uint256 quantity, uint256 firstTokenId, uint256 paid);
     event PhaseChanged(Phase phase);
     event PausedChanged(bool paused);
+    event MintStartsAtChanged(uint256 mintStartsAt);
     event Withdrawn(address indexed to, uint256 amount);
     event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
 
@@ -107,6 +113,7 @@ contract QimisyuCollection {
     function mint(uint256 quantity, bytes32[] calldata proof) external payable nonReentrant {
         require(!paused, "paused");
         require(phase != Phase.Closed, "mint is closed");
+        require(mintStartsAt == 0 || block.timestamp >= mintStartsAt, "mint not started");
         require(quantity > 0, "quantity is zero");
         require(totalMinted + quantity <= maxSupply, "exceeds max supply");
         require(mintedPerWallet[msg.sender] + quantity <= maxPerWallet, "exceeds per-wallet limit");
@@ -345,6 +352,17 @@ contract QimisyuCollection {
     function setPaused(bool paused_) external onlyOwner {
         paused = paused_;
         emit PausedChanged(paused_);
+    }
+
+    /// @notice Schedule (or reschedule/clear) when mint may begin.
+    /// A future timestamp keeps mint closed on-chain even in Public phase,
+    /// so frontends can list the collection as an upcoming drop and it
+    /// becomes mintable automatically once chain time reaches it. Zero
+    /// clears the schedule; if the phase is already Public, mint opens
+    /// immediately.
+    function setMintStartsAt(uint256 mintStartsAt_) external onlyOwner {
+        mintStartsAt = mintStartsAt_;
+        emit MintStartsAtChanged(mintStartsAt_);
     }
 
     function setRoyalty(address receiver, uint256 bps) external onlyOwner {

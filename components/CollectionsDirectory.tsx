@@ -21,6 +21,7 @@ import {
 } from "@/lib/collections";
 import { OWNER_SCAN_LIMIT, fetchOwners, volumeStats } from "@/lib/collectionInsights";
 import { publicClient } from "@/lib/config";
+import { formatMintStart, isUpcomingDrop } from "@/lib/drops";
 import { collectionStats, formatQms } from "@/lib/marketStats";
 import { useActivity } from "@/lib/useActivity";
 import { useMarketStats } from "@/lib/useMarketStats";
@@ -89,11 +90,13 @@ function CollectionCard({
     ? "Sold out"
     : info.paused
       ? "Paused"
-      : info.phase === 2
-        ? "Mint open"
-        : info.phase === 1
-          ? "Allowlist"
-          : "Mint closed";
+      : isUpcomingDrop(info)
+        ? `Upcoming · ${formatMintStart(info.mintStartsAt!)}`
+        : info.phase === 2
+          ? "Mint open"
+          : info.phase === 1
+            ? "Allowlist"
+            : "Mint closed";
   return (
     <Link href={collectionHref(info)} className="directory-card">
       <div className="directory-art">

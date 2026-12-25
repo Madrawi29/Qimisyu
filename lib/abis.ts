@@ -147,6 +147,7 @@ export const qimisyuCollectionAbi = [
   { type: "function", name: "setMaxPerWallet", inputs: [{ name: "maxPerWallet_", type: "uint256" }], outputs: [], stateMutability: "nonpayable" },
   { type: "function", name: "setBaseURI", inputs: [{ name: "baseURI_", type: "string" }], outputs: [], stateMutability: "nonpayable" },
   { type: "function", name: "setPaused", inputs: [{ name: "paused_", type: "bool" }], outputs: [], stateMutability: "nonpayable" },
+  { type: "function", name: "setMintStartsAt", inputs: [{ name: "mintStartsAt_", type: "uint256" }], outputs: [], stateMutability: "nonpayable" },
   {
     type: "function",
     name: "setRoyalty",
@@ -186,6 +187,7 @@ export const qimisyuCollectionAbi = [
   { type: "function", name: "maxPerWallet", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   { type: "function", name: "phase", inputs: [], outputs: [{ name: "", type: "uint8" }], stateMutability: "view" },
   { type: "function", name: "paused", inputs: [], outputs: [{ name: "", type: "bool" }], stateMutability: "view" },
+  { type: "function", name: "mintStartsAt", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   {
     type: "function",
     name: "balanceOf",

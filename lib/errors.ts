@@ -27,6 +27,7 @@ const REVERT_MESSAGES: readonly (readonly [string, string])[] = [
   ["collection owner is zero address", "That collection has no owner wallet."],
   // Collection
   ["mint is closed", "Minting is closed for this collection."],
+  ["mint not started", "Mint has not started yet. Check the launch time on the collection page."],
   ["exceeds max supply", "This collection is sold out."],
   ["exceeds per-wallet limit", "That exceeds the per-wallet mint limit."],
   ["not on allowlist", "This wallet is not on the allowlist."],

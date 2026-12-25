@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Header } from "@/components/Header";
-import { SecurityGate } from "@/components/SecurityGate";
-import { WalletProvider } from "@/lib/wallet";
+import { AppShell } from "@/components/AppShell";
 import "./globals.css";
 
 /** Public site URL; set NEXT_PUBLIC_SITE_URL when a custom domain lands. */
@@ -45,13 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <WalletProvider>
-          <SecurityGate>
-            <Header />
-            <main className="main">{children}</main>
-            <footer className="footer">QIMISYU · QMS Testnet</footer>
-          </SecurityGate>
-        </WalletProvider>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

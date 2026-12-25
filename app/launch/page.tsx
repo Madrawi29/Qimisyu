@@ -32,6 +32,7 @@ import {
   refreshCollections,
 } from "@/lib/collections";
 import { QIMISYU_CONTRACTS, publicClient } from "@/lib/config";
+import { formatMintStart, toDateTimeLocalValue } from "@/lib/drops";
 import { friendlyError } from "@/lib/errors";
 import {
   probeMetadata,
@@ -40,6 +41,8 @@ import {
   type NftMetadata,
 } from "@/lib/metadata";
 import { useWallet, writeWithGasBuffer } from "@/lib/wallet";
+
+type LaunchMode = "now" | "schedule" | "closed";
 
 interface LaunchForm {
   name: string;
@@ -51,7 +54,9 @@ interface LaunchForm {
   baseUri: string;
   description: string;
   bannerUri: string;
-  openPublic: boolean;
+  launchMode: LaunchMode;
+  /** datetime-local value, only used when launchMode is "schedule". */
+  scheduleAt: string;
 }
 
 const EMPTY_FORM: LaunchForm = {
@@ -64,7 +69,8 @@ const EMPTY_FORM: LaunchForm = {
   baseUri: "",
   description: "",
   bannerUri: "",
-  openPublic: true,
+  launchMode: "now",
+  scheduleAt: "",
 };
 
 interface PendingSetup {
@@ -97,7 +103,19 @@ function loadPendingMap(): PendingMap {
         pending.form &&
         typeof pending.form.name === "string"
       ) {
-        out[key.toLowerCase()] = { ...pending, txs: Array.isArray(pending.txs) ? pending.txs : [] };
+        const legacy = pending.form as LaunchForm & { openPublic?: boolean };
+        const form: LaunchForm = {
+          ...EMPTY_FORM,
+          ...legacy,
+          launchMode:
+            legacy.launchMode ?? (legacy.openPublic === false ? "closed" : "now"),
+          scheduleAt: legacy.scheduleAt ?? "",
+        };
+        out[key.toLowerCase()] = {
+          ...pending,
+          form,
+          txs: Array.isArray(pending.txs) ? pending.txs : [],
+        };
       }
     }
     return out;
@@ -157,6 +175,9 @@ interface ValidatedLaunch {
   baseUri: string;
   description: string;
   bannerUri: string;
+  launchMode: LaunchMode;
+  /** Unix seconds for a scheduled launch; 0 otherwise. */
+  mintStartsAt: number;
 }
 
 function validateForm(form: LaunchForm): ValidatedLaunch {
@@ -201,6 +222,18 @@ function validateForm(form: LaunchForm): ValidatedLaunch {
   }
   const banner = validateBannerUri(form.bannerUri);
   if (!banner.ok) errors.bannerUri = banner.error;
+  let mintStartsAt = 0;
+  if (form.launchMode === "schedule") {
+    const parsed = form.scheduleAt ? new Date(form.scheduleAt).getTime() : NaN;
+    if (!Number.isFinite(parsed)) {
+      errors.scheduleAt = "Pick the launch date and time.";
+    } else {
+      mintStartsAt = Math.floor(parsed / 1000);
+      if (parsed <= Date.now() + 60_000) {
+        errors.scheduleAt = "Launch time must be at least a minute from now.";
+      }
+    }
+  }
 
   return {
     errors,
@@ -213,6 +246,8 @@ function validateForm(form: LaunchForm): ValidatedLaunch {
     baseUri,
     description: form.description.trim(),
     bannerUri: banner.normalized,
+    launchMode: form.launchMode,
+    mintStartsAt,
   };
 }
 
@@ -360,21 +395,48 @@ export default function LaunchPage() {
       }
     }
 
-    if (start.form.openPublic) {
+    if (values.launchMode === "schedule" && values.mintStartsAt > 0) {
+      const onChainStart = await publicClient.readContract({
+        address: collection,
+        abi: qimisyuCollectionAbi,
+        functionName: "mintStartsAt",
+      });
+      if (Number(onChainStart) !== values.mintStartsAt) {
+        setStatus("Setting launch schedule — confirm in your wallet…");
+        const hash = await writeWithGasBuffer(walletClient, {
+          address: collection,
+          abi: qimisyuCollectionAbi as never,
+          functionName: "setMintStartsAt",
+          args: [BigInt(values.mintStartsAt)],
+        } as never);
+        current = recordTx(current, "Set launch schedule", hash);
+        await waitSuccess(hash);
+      }
+    }
+
+    if (values.launchMode !== "closed") {
       const phase = await publicClient.readContract({
         address: collection,
         abi: qimisyuCollectionAbi,
         functionName: "phase",
       });
       if (Number(phase) !== 2) {
-        setStatus("Opening public mint — confirm in your wallet…");
+        setStatus(
+          values.launchMode === "schedule"
+            ? "Arming scheduled mint — confirm in your wallet…"
+            : "Opening public mint — confirm in your wallet…",
+        );
         const hash = await writeWithGasBuffer(walletClient, {
           address: collection,
           abi: qimisyuCollectionAbi as never,
           functionName: "setPhase",
           args: [2],
         } as never);
-        current = recordTx(current, "Open public mint", hash);
+        current = recordTx(
+          current,
+          values.launchMode === "schedule" ? "Arm scheduled mint" : "Open public mint",
+          hash,
+        );
         await waitSuccess(hash);
       }
     }
@@ -404,9 +466,14 @@ export default function LaunchPage() {
     await refreshCollections().catch(() => undefined);
     setDashboardRefreshKey((k) => k + 1);
     setLaunched({ name: values.name, href: collectionHref(collection) });
+    const scheduledFuture =
+      values.launchMode === "schedule" &&
+      values.mintStartsAt > Math.floor(Date.now() / 1000);
     setStatus(
-      `${values.name} (${values.symbol}) is live${start.form.openPublic ? " and public mint is open" : ""}.` +
-        (registry ? "" : " Register it below once the registry launches."),
+      scheduledFuture
+        ? `${values.name} (${values.symbol}) is scheduled for ${formatMintStart(values.mintStartsAt)} and will appear in Upcoming Drops. Mint opens automatically at that time.`
+        : `${values.name} (${values.symbol}) is live${values.launchMode !== "closed" ? " and public mint is open" : ""}.` +
+            (registry ? "" : " Register it below once the registry launches."),
     );
   }
 
@@ -773,14 +840,67 @@ export default function LaunchPage() {
           />
         )}
 
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={form.openPublic}
-            onChange={(e) => setField("openPublic", e.target.checked)}
-          />
-          Open public mint right after launch
-        </label>
+        <fieldset style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 10 }}>
+          <legend style={{ fontWeight: 600, padding: 0 }}>Launch timing</legend>
+          <label className="check-row">
+            <input
+              type="radio"
+              name="launch-mode"
+              checked={form.launchMode === "now"}
+              onChange={() => setField("launchMode", "now")}
+            />
+            Open public mint right after launch
+          </label>
+          <label className="check-row">
+            <input
+              type="radio"
+              name="launch-mode"
+              checked={form.launchMode === "schedule"}
+              onChange={() => {
+                setField("launchMode", "schedule");
+                if (!form.scheduleAt) {
+                  setField(
+                    "scheduleAt",
+                    toDateTimeLocalValue(Math.floor(Date.now() / 1000) + 3600),
+                  );
+                }
+              }}
+            />
+            Schedule launch — appears in Upcoming Drops
+          </label>
+          {form.launchMode === "schedule" && (
+            <div style={{ display: "grid", gap: 7, marginLeft: 28 }}>
+              <label htmlFor="launch-schedule" style={{ fontWeight: 600 }}>
+                Mint opens at
+              </label>
+              <input
+                id="launch-schedule"
+                type="datetime-local"
+                value={form.scheduleAt}
+                min={toDateTimeLocalValue(Math.floor(Date.now() / 1000) + 120)}
+                onChange={(e) => setField("scheduleAt", e.target.value)}
+                aria-invalid={Boolean(fieldError("scheduleAt"))}
+              />
+              {fieldError("scheduleAt") && (
+                <span className="field-error">{fieldError("scheduleAt")}</span>
+              )}
+              <p className="muted" style={{ margin: 0 }}>
+                Your timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}. The
+                collection shows in Upcoming Drops right away and mint opens
+                automatically at this time — you can change it later below.
+              </p>
+            </div>
+          )}
+          <label className="check-row">
+            <input
+              type="radio"
+              name="launch-mode"
+              checked={form.launchMode === "closed"}
+              onChange={() => setField("launchMode", "closed")}
+            />
+            Keep mint closed for now
+          </label>
+        </fieldset>
 
         <div aria-label="Launch summary">
           <strong>Summary</strong>
@@ -818,7 +938,15 @@ export default function LaunchPage() {
             </div>
             <div>
               <div className="label">Mint</div>
-              <strong>{form.openPublic ? "Open public" : "Closed"}</strong>
+              <strong>
+                {form.launchMode === "now"
+                  ? "Open public"
+                  : form.launchMode === "closed"
+                    ? "Closed"
+                    : validated.mintStartsAt
+                      ? `Upcoming · ${formatMintStart(validated.mintStartsAt)}`
+                      : "Scheduled"}
+              </strong>
             </div>
             <div>
               <div className="label">Registry</div>

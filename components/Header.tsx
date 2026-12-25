@@ -8,7 +8,7 @@ import { QMS_FAUCET_URL } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
 
 const NAV = [
-  { href: "/", label: "Drops", icon: "M12 3c4 5 6 8 6 11a6 6 0 1 1-12 0c0-3 2-6 6-11Z" },
+  { href: "/drops", label: "Drops", icon: "M12 3c4 5 6 8 6 11a6 6 0 1 1-12 0c0-3 2-6 6-11Z" },
   { href: "/launch", label: "Launch", icon: "M12 5v14M5 12h14" },
   { href: "/marketplace", label: "Marketplace", shortLabel: "Market", icon: "M4 4h16v16H4zM12 4v16M4 12h16" },
   { href: "/swap", label: "Swap", icon: "M7 7h11l-3-3M17 17H6l3 3" },
@@ -18,7 +18,6 @@ const NAV = [
 /** Nested pages light up their parent section. */
 function isActive(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
-  if (href === "/") return pathname === "/";
   if (href === "/marketplace") {
     return pathname === href || pathname.startsWith("/collection/");
   }
@@ -47,7 +46,7 @@ export function Header() {
   return (
     <>
       <header className="header">
-        <Link href="/" className="brand" aria-label="QIMISYU home">
+        <Link href="/drops" className="brand" aria-label="QIMISYU Drops">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="" className="brand-logo" width={38} height={38} />
           QIMISYU

@@ -8,7 +8,7 @@ export default function NotFound() {
       <h1>Page not found</h1>
       <p>This page does not exist — the cat checked twice.</p>
       <div className="hero-actions" style={{ justifyContent: "center" }}>
-        <Link href="/" className="btn btn-primary">
+        <Link href="/drops" className="btn btn-primary">
           Back to Drops
         </Link>
         <Link href="/marketplace" className="btn">
