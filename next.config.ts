@@ -61,6 +61,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/privy-logo.png", destination: "/api/privy-logo" },
       { source: "/privy-icon.png", destination: "/api/privy-icon" },
+      { source: "/coobee-banner.png", destination: "/api/coobee-banner" },
     ];
   },
   async headers() {
