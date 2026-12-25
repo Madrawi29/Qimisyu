@@ -6,7 +6,6 @@ import { NftArt } from "./NftArt";
 
 export function NftCard({
   nft,
-  qmsPriceUsdc,
   demo,
   liveListingPrice,
   liveBestOffer,
@@ -41,27 +40,20 @@ export function NftCard({
       <div className="nft-body">
         <div className="nft-name">{nft.name}</div>
         {!demo && statsFailed ? (
-          <div className="nft-price muted">Live price unavailable</div>
+          <div className="nft-price muted">Price unavailable</div>
         ) : !demo && !statsLoaded ? (
-          <div className="nft-price muted">Loading live price…</div>
+          <div className="nft-price muted">Loading…</div>
         ) : priceQms !== null ? (
           <div className="nft-price">
             {showLive && liveListingPrice !== undefined
               ? `${formatQms(liveListingPrice)} QMS`
               : `${priceQms.toFixed(2)} QMS`}
-            {qmsPriceUsdc !== undefined && (
-              <span className="muted"> ≈ ${(priceQms * qmsPriceUsdc).toFixed(2)}</span>
-            )}
           </div>
         ) : (
           <div className="nft-price muted">Not listed</div>
         )}
         {showLive && liveBestOffer !== undefined && (
-          <div className="muted small" style={{ marginTop: 4 }}>
-            Best offer {formatQms(liveBestOffer)} QMS
-            {qmsPriceUsdc !== undefined &&
-              ` ≈ $${(Number(formatQms(liveBestOffer)) * qmsPriceUsdc).toFixed(2)}`}
-          </div>
+          <div className="nft-best-offer">Best offer {formatQms(liveBestOffer)} QMS</div>
         )}
       </div>
     </button>

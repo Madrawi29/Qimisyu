@@ -31,12 +31,6 @@ export function nftFor(tokenId: number): DemoNft {
   );
 }
 
-function usd(wei: bigint, qmsPriceUsdc?: number): string | undefined {
-  return qmsPriceUsdc !== undefined
-    ? `≈ $${(Number(formatQms(wei)) * qmsPriceUsdc).toFixed(2)}`
-    : undefined;
-}
-
 function ItemCell({ tokenId }: { tokenId: number }) {
   const nft = nftFor(tokenId);
   return (
@@ -45,7 +39,6 @@ function ItemCell({ tokenId }: { tokenId: number }) {
         <NftArt tokenId={tokenId} hue={nft.hue} size="36px" />
       </span>
       {nft.name}
-      {nft.rarityRank > 0 && <span className="muted small">Rank #{nft.rarityRank}</span>}
     </span>
   );
 }
@@ -90,24 +83,19 @@ export function OffersPanel({
 
   useProfiles(offers.map((o) => o.buyer));
 
-  if (loading) return <p className="muted">Loading live offers…</p>;
+  if (loading) return <p className="muted">Loading…</p>;
   if (error)
     return (
-      <p className="notice">
-        Live offers are unavailable right now (QMSScan or RPC did not respond).
-      </p>
+      <p className="notice">Offers are unavailable right now.</p>
     );
   if (offers.length === 0)
     return (
-      <p className="muted">
-        No active offers yet. Escrowed offers on Genesis items will appear here, highest first —
-        owners can accept them from the item view.
-      </p>
+      <p className="muted">No offers yet.</p>
     );
 
   return (
     <div className="activity-table" role="table" aria-label="Active offers">
-      <div className="data-row offers-row activity-header muted small">
+      <div className="data-row offers-row activity-header">
         <span>Item</span>
         <span>Offer</span>
         <span>From</span>
@@ -124,16 +112,11 @@ export function OffersPanel({
           </button>
           <span>
             <strong>{formatQms(offer.amount)} QMS</strong>
-            {usd(offer.amount, qmsPriceUsdc) && (
-              <span className="muted small"> {usd(offer.amount, qmsPriceUsdc)}</span>
-            )}
           </span>
           <span>
             <UserBadge address={offer.buyer} size={22} />
           </span>
-          <span className="muted small">
-            {offer.madeAt ? relativeTime(offer.madeAt) : "—"}
-          </span>
+          <span>{offer.madeAt ? relativeTime(offer.madeAt) : "—"}</span>
         </div>
       ))}
     </div>
@@ -149,7 +132,6 @@ export function HoldersPanel({
   qmsPriceUsdc,
   loading,
   error,
-  exact,
 }: {
   holders: Holder[];
   totalMinted?: number;
@@ -157,26 +139,21 @@ export function HoldersPanel({
   qmsPriceUsdc?: number;
   loading: boolean;
   error: boolean;
-  /** True when owners come from ownerOf reads, false from activity. */
-  exact: boolean;
 }) {
   useProfiles(holders.map((h) => h.address));
 
   if (loading) return <p className="muted">Loading holders…</p>;
   if (error)
-    return <p className="notice">Holders are unavailable right now (RPC did not respond).</p>;
-  if (holders.length === 0) return <p className="muted">No holders yet — nothing minted.</p>;
+    return <p className="notice">Holders are unavailable right now.</p>;
+  if (holders.length === 0) return <p className="muted">No holders yet.</p>;
 
   return (
     <>
-      <p className="muted small">
-        {holders.length} unique owners
-        {totalMinted ? ` of ${totalMinted} minted items` : ""} ·{" "}
-        {exact ? "read live via ownerOf" : "derived from transfer history"} · est. value =
-        owned × floor price
+      <p>
+        <strong>{holders.length} owners</strong>
       </p>
       <div className="activity-table" role="table" aria-label="Holders">
-        <div className="data-row holders-row activity-header muted small">
+        <div className="data-row holders-row activity-header">
           <span>User</span>
           <span>Owned</span>
           <span>% owned</span>
@@ -204,19 +181,16 @@ export function HoldersPanel({
                   </span>
                 ))}
                 {holder.tokenIds.length > 5 && (
-                  <span className="muted small">+{holder.tokenIds.length - 5}</span>
+                  <span>+{holder.tokenIds.length - 5}</span>
                 )}
               </span>
               <span>
                 {estWei !== undefined ? (
                   <>
                     {formatQms(estWei)} QMS
-                    {usd(estWei, qmsPriceUsdc) && (
-                      <span className="muted small"> {usd(estWei, qmsPriceUsdc)}</span>
-                    )}
                   </>
                 ) : (
-                  <span className="muted">— (no floor)</span>
+                  <span className="muted">—</span>
                 )}
               </span>
             </div>
@@ -265,17 +239,14 @@ export function TraitsPanel({
 
   return (
     <>
-      <p className="muted small">
-        Trait metadata covers the first {DEMO_NFTS.length} Genesis items. Floor and best offer
-        per trait are live on-chain; pick a trait to filter Items and Activity.
-        {loading && " Loading live prices…"}
-        {error && " Live prices unavailable right now."}
-      </p>
+      {(loading || error) && (
+        <p className="muted">{loading ? "Loading…" : "Prices are unavailable right now."}</p>
+      )}
       {groups.map((group) => (
         <section key={group.type} className="trait-group">
           <h3>{group.type}</h3>
           <div className="activity-table">
-            <div className="data-row traits-row activity-header muted small">
+            <div className="data-row traits-row activity-header">
               <span>Value</span>
               <span>Items</span>
               <span>Floor</span>
@@ -289,21 +260,15 @@ export function TraitsPanel({
                 <div key={key} className="data-row traits-row">
                   <span>
                     <strong>{value}</strong>
-                    {selectedTrait === key && <span className="muted small"> · filtering</span>}
+                    {selectedTrait === key && <span> · filtering</span>}
                   </span>
                   <span>
-                    {tokenIds.length}{" "}
-                    <span className="muted small">
-                      ({((tokenIds.length / DEMO_NFTS.length) * 100).toFixed(0)}%)
-                    </span>
+                    {tokenIds.length}
                   </span>
                   <span>
                     {summary.floor !== undefined ? (
                       <>
                         {formatQms(summary.floor)} QMS
-                        {usd(summary.floor, qmsPriceUsdc) && (
-                          <span className="muted small"> {usd(summary.floor, qmsPriceUsdc)}</span>
-                        )}
                       </>
                     ) : (
                       <span className="muted">—</span>
@@ -384,13 +349,10 @@ export function AnalyticsPanel({
     [activity, range],
   );
 
-  if (loading) return <p className="muted">Loading analytics…</p>;
+  if (loading) return <p className="muted">Loading…</p>;
   if (error || !data)
     return (
-      <p className="notice">
-        Analytics are unavailable right now (QMSScan did not respond). They are computed live
-        from contract logs.
-      </p>
+      <p className="notice">Analytics are unavailable right now.</p>
     );
 
   const rangeLabel = RANGES.find((r) => r.key === range)?.label;
@@ -413,17 +375,11 @@ export function AnalyticsPanel({
         <div className="stat">
           <div className="label">Volume · {rangeLabel}</div>
           <div className="value">{data.volumeQms.toFixed(2)} QMS</div>
-          <div className="sub">
-            {qmsPriceUsdc !== undefined
-              ? `≈ $${(data.volumeQms * qmsPriceUsdc).toFixed(2)} via QWAP`
-              : "Sales + accepted offers"}
-          </div>
           <Sparkline points={data.volumeSeries} unit="QMS" />
         </div>
         <div className="stat">
           <div className="label">Sales · {rangeLabel}</div>
           <div className="value">{data.sales}</div>
-          <div className="sub">Completed sales in range</div>
           <Sparkline points={data.salesSeries} unit="sales" />
         </div>
         <div className="stat">
@@ -431,22 +387,13 @@ export function AnalyticsPanel({
           <div className="value">
             {data.floorQms !== undefined ? `${data.floorQms} QMS` : "—"}
           </div>
-          <div className="sub">
-            {data.floorSeries.length > 1
-              ? "Replayed from listing events"
-              : "Too few listing events for a curve yet"}
-          </div>
           {data.floorSeries.length > 0 ? (
             <Sparkline points={data.floorSeries} unit="QMS" />
           ) : (
-            <p className="muted small">No listings in this range.</p>
+            <p className="muted">No listings in this range.</p>
           )}
         </div>
       </div>
-      <p className="muted small">
-        Computed live from marketplace logs. Sparse ranges show the real points only — no
-        invented curve.
-      </p>
     </>
   );
 }

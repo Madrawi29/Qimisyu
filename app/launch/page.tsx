@@ -87,7 +87,7 @@ export default function LaunchPage() {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       const contractAddress = receipt.contractAddress;
       if (!contractAddress) throw new Error("Deploy confirmed but no contract address returned.");
-      setStatus(`Collection deployed at ${contractAddress}. Finishing setup…`);
+      setStatus("Collection deployed. Finishing setup…");
 
       if (baseUri.trim()) {
         const uriHash = await writeWithGasBuffer(walletClient, {
@@ -125,8 +125,7 @@ export default function LaunchPage() {
         // non-fatal
       }
       setStatus(
-        `🎉 ${entry.name} (${entry.symbol}) is live${openPublic ? " and public mint is open" : " (mint closed — open it when ready)"}. ` +
-          `You are the owner: royalties and mint proceeds go to your wallet.`,
+        `🎉 ${entry.name} (${entry.symbol}) is live${openPublic ? " and public mint is open" : ""}.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Launch failed.");
@@ -139,14 +138,7 @@ export default function LaunchPage() {
   return (
     <>
       <section className="hero">
-        <p className="eyebrow">Launch your NFT</p>
         <h1>Create your own collection</h1>
-        <p>
-          Deploy your own ERC-721 collection on QMS Testnet straight from your wallet. You own the
-          contract: mint proceeds and ERC-2981 royalties go to your wallet, and your NFTs can be
-          listed on the QIMISYU marketplace. You only pay the QMS gas (testnet — grab some from the
-          faucet if your balance is empty).
-        </p>
       </section>
 
       <div className="card launch-form">
@@ -177,7 +169,7 @@ export default function LaunchPage() {
           </label>
         </div>
         <label>
-          Metadata base URI (optional, e.g. ipfs://…/ — tokenURI becomes baseURI + tokenId)
+          Metadata base URI (optional)
           <input value={baseUri} onChange={(e) => setBaseUri(e.target.value)} placeholder="ipfs://bafy…/" />
         </label>
         <label className="check-row">
@@ -195,7 +187,7 @@ export default function LaunchPage() {
           </button>
         ) : (
           <button className="btn btn-primary" onClick={launch} disabled={busy}>
-            {busy ? "Launching…" : "🚀 Launch Collection"}
+            {busy ? "Launching…" : "Launch Collection"}
           </button>
         )}
         {status && <p className="muted">{status}</p>}
@@ -211,16 +203,12 @@ export default function LaunchPage() {
               <strong>
                 {c.name} ({c.symbol})
               </strong>{" "}
-              —{" "}
+              ·{" "}
               <a href={explorerAddressUrl(c.address)} target="_blank" rel="noreferrer">
-                {c.address}
+                View on QMSScan
               </a>
             </p>
           ))}
-          <p className="muted small">
-            Saved in this browser. Share the contract address so collectors can mint, and list minted
-            NFTs on the Marketplace.
-          </p>
         </section>
       )}
     </>

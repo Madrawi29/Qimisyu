@@ -4,15 +4,14 @@
  * Avatar + name for a wallet address, resolved from the on-chain
  * QimisyuProfiles registry.
  *
- * Mad's display rule: a user who set a name is shown by name (linking to
- * /user/<name>) and their address never appears. The short address is
- * only the fallback for users without a name. The connected wallet
- * without a name reads "You" (disable with `youLabel={false}`, e.g. in
- * the header wallet chip where the address is the point).
+ * Mad's display rule: addresses are never shown. A user who set a name
+ * is shown by name (linking to /user/<name>); without a name they read
+ * "Collector" (or `fallbackLabel`, e.g. "Profile" in the header chip).
+ * The connected wallet without a name reads "You" unless disabled with
+ * `youLabel={false}`.
  */
 import Link from "next/link";
 import { useState } from "react";
-import { shortAddress } from "@/lib/config";
 import {
   avatarImageUrl,
   fallbackAvatarDataUri,
@@ -61,6 +60,7 @@ export function UserBadge({
   link = true,
   label,
   youLabel = true,
+  fallbackLabel = "Collector",
   className,
 }: {
   address?: string | null;
@@ -74,6 +74,8 @@ export function UserBadge({
   label?: string;
   /** Show "You" for the connected wallet when it has no name yet. */
   youLabel?: boolean;
+  /** Label for a user without a profile name (never an address). */
+  fallbackLabel?: string;
   className?: string;
 }) {
   const { address: connected } = useWallet();
@@ -85,11 +87,11 @@ export function UserBadge({
   const isSelf = Boolean(connected && connected.toLowerCase() === address.toLowerCase());
   const name = profile?.name ?? "";
   // While the registry read is in flight, show a neutral placeholder
-  // instead of flashing the address of a user who may have a name.
+  // instead of flashing a fallback for a user who may have a name.
   const loading = profile === undefined && label === undefined;
   const text =
     label ??
-    (name || (isSelf && youLabel ? "You" : shortAddress(address)));
+    (name || (isSelf && youLabel ? "You" : fallbackLabel));
 
   const body = (
     <>

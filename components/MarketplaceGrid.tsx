@@ -19,13 +19,7 @@ import {
   ownersFromActivity,
   volumeStats,
 } from "@/lib/collectionInsights";
-import {
-  GENESIS,
-  NFT_CONTRACTS_DEPLOYED,
-  QIMISYU_CONTRACTS,
-  explorerAddressUrl,
-  publicClient,
-} from "@/lib/config";
+import { GENESIS, NFT_CONTRACTS_DEPLOYED, QIMISYU_CONTRACTS, publicClient } from "@/lib/config";
 import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
 import { collectionStats, formatQms, summarize } from "@/lib/marketStats";
 import { getQmsPriceUsdc } from "@/lib/qwap";
@@ -62,7 +56,6 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
   const [totalMinted, setTotalMinted] = useState<number | undefined>();
   const [mintedError, setMintedError] = useState(false);
   const [owners, setOwners] = useState<Map<string, `0x${string}`> | undefined>();
-  const [ownersExact, setOwnersExact] = useState(true);
   const [ownersError, setOwnersError] = useState(false);
   const { stats, loading: statsLoading, error: statsError } = useMarketStats();
   const { items: activity, loading: activityLoading, error: activityError } = useActivity();
@@ -102,16 +95,14 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
     if (totalMinted > OWNER_SCAN_LIMIT) {
       if (activity) {
         setOwners(ownersFromActivity(activity));
-        setOwnersExact(false);
-      }
+        }
       return;
     }
     fetchOwners(totalMinted)
       .then((map) => {
         if (!cancelled) {
           setOwners(map);
-          setOwnersExact(true);
-        }
+          }
       })
       .catch(() => {
         if (!cancelled) setOwnersError(true);
@@ -185,14 +176,10 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
     return listed.map((t) => nftFor(Number(t.tokenId)));
   }, [genesisStats]);
 
-  const usd = (wei?: bigint) =>
-    wei !== undefined && qmsPrice !== undefined
-      ? `≈ $${(Number(formatQms(wei)) * qmsPrice).toFixed(2)}`
-      : undefined;
   const pct = (n: number) =>
     totalMinted ? ` (${((n / totalMinted) * 100).toFixed(1)}%)` : "";
 
-  const headerStats: { label: string; value: string; sub?: string }[] = [
+  const headerStats: { label: string; value: string }[] = [
     {
       label: "Floor price",
       value: statsLoading
@@ -200,7 +187,6 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
         : summary.floor !== undefined
           ? `${formatQms(summary.floor)} QMS`
           : "—",
-      sub: statsError ? "Unavailable" : (usd(summary.floor) ?? "No listings yet"),
     },
     {
       label: "Top offer",
@@ -209,7 +195,6 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
         : summary.bestOffer !== undefined
           ? `${formatQms(summary.bestOffer)} QMS`
           : "—",
-      sub: statsError ? "Unavailable" : (usd(summary.bestOffer) ?? "No offers yet"),
     },
     {
       label: "24h volume",
@@ -218,30 +203,18 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
         : volume
           ? `${formatQms(volume.volume24h)} QMS`
           : "—",
-      sub: activityError
-        ? "Unavailable"
-        : volume
-          ? `${volume.sales24h} sales · ${usd(volume.volume24h) ?? ""}`.trim()
-          : undefined,
     },
     {
       label: "Total volume",
       value: activityLoading ? "…" : volume ? `${formatQms(volume.totalVolume)} QMS` : "—",
-      sub: activityError
-        ? "Unavailable"
-        : volume
-          ? `${volume.totalSales} sales · ${usd(volume.totalVolume) ?? ""}`.trim()
-          : undefined,
     },
     {
       label: "Listed",
       value: statsLoading ? "…" : `${summary.listedCount}${pct(summary.listedCount)}`,
-      sub: statsError ? "Unavailable" : "Active listings",
     },
     {
-      label: "Owners (unique)",
+      label: "Owners",
       value: owners ? `${holders.length}${pct(holders.length)}` : ownersError ? "—" : "…",
-      sub: ownersError ? "Unavailable" : ownersExact ? "Live via ownerOf" : "From history",
     },
   ];
 
@@ -265,45 +238,26 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
   return (
     <>
       <section className="collection-header">
-        <p className="eyebrow">{NFT_CONTRACTS_DEPLOYED ? "Live collection" : "Demo preview"}</p>
         <h1>{heading}</h1>
         <div className="collection-badges">
-          <span className="badge-chip">QMS TESTNET</span>
           <span className="badge-chip">
             {totalMinted !== undefined
-              ? `${totalMinted} items minted`
+              ? `${totalMinted} items`
               : mintedError
                 ? "Items unavailable"
                 : "… items"}
           </span>
-          <span className="badge-chip">Royalty {GENESIS.royaltyBps / 100}%</span>
-          <span className="badge-chip">Fee {GENESIS.marketplaceFeeBps / 100}%</span>
           {trait !== "all" && (
             <button className="badge-chip badge-chip-action" onClick={() => setTrait("all")}>
               Trait: {trait} ✕
             </button>
           )}
         </div>
-        {collection ? (
-          <p className="muted small">
-            {GENESIS.name} contract:{" "}
-            <a href={explorerAddressUrl(collection)} target="_blank" rel="noreferrer">
-              <code>{collection}</code>
-            </a>{" "}
-            · stats below are read live on-chain.
-          </p>
-        ) : (
-          <p className="notice">
-            QIMISYU contracts are not deployed yet — items, prices and owners below are labelled
-            demo data. Buy / Offer / List unlock after deployment; Swap and balances are live now.
-          </p>
-        )}
         <div className="collection-stats" aria-label="Collection statistics">
           {headerStats.map((stat) => (
             <div key={stat.label} className="collection-stat">
               <div className="label">{stat.label}</div>
               <div className="value">{stat.value}</div>
-              {stat.sub && <div className="sub">{stat.sub}</div>}
             </div>
           ))}
         </div>
@@ -330,18 +284,10 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
         <section aria-label="Explore">
           <div className="section-head">
             <h2>Best Deals</h2>
-            <span className="muted small">Cheapest active listings, live on-chain</span>
           </div>
-          {statsLoading && <p className="muted">Loading live listings…</p>}
-          {statsError && (
-            <p className="notice">Live listings are unavailable right now (QMSScan or RPC).</p>
-          )}
-          {statsLoaded && bestDeals.length === 0 && (
-            <p className="muted">
-              No active listings yet — when Genesis items are listed, the cheapest deals appear
-              here. Browse all items or check Offers in the tabs above.
-            </p>
-          )}
+          {statsLoading && <p className="muted">Loading…</p>}
+          {statsError && <p className="notice">Listings are unavailable right now.</p>}
+          {statsLoaded && bestDeals.length === 0 && <p className="muted">No listings yet.</p>}
           {bestDeals.length > 0 && <div className="grid">{bestDeals.map(card)}</div>}
         </section>
       )}
@@ -349,8 +295,8 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
       {tab === "items" && (
         <section aria-label="Items">
           {trait !== "all" && (
-            <p className="muted small">
-              Trait category: {trait} · floor{" "}
+            <p>
+              {trait} · floor{" "}
               {traitSummary.floor !== undefined ? `${formatQms(traitSummary.floor)} QMS` : "—"} ·
               best offer{" "}
               {traitSummary.bestOffer !== undefined
@@ -388,7 +334,7 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
               <option value="rarity">Rarity rank</option>
               <option value="token">Token ID</option>
             </select>
-            <span className="muted small">{items.length} items</span>
+            <span>{items.length} items</span>
           </div>
           <div className="grid">{items.map(card)}</div>
           {items.length === 0 && (
@@ -421,7 +367,6 @@ export function MarketplaceGrid({ heading }: { heading: string }) {
             qmsPriceUsdc={qmsPrice}
             loading={!owners && !ownersError}
             error={ownersError}
-            exact={ownersExact}
           />
         </section>
       )}

@@ -158,7 +158,7 @@ export function ItemModal({
       functionName: "listings",
       args: [collection, BigInt(nft.tokenId)],
     });
-    if (!active) throw new Error("This item is not listed on-chain.");
+    if (!active) throw new Error("This item is not listed.");
     return writeWithGasBuffer(walletClient, {
       address: marketplace,
       abi: qimisyuMarketplaceAbi as never,
@@ -277,58 +277,34 @@ export function ItemModal({
           </div>
           <div>
             <h2>{nft.name}</h2>
-            <p className="muted">
-              {GENESIS.name} · Rarity rank #{nft.rarityRank} (score {nft.rarityScore})
-              {!live && " · demo item"}
-            </p>
-            <p className="muted">
+            <p>
               Owner:{" "}
-              {liveOwner ? <UserBadge address={liveOwner} size={22} /> : nft.owner}
+              {liveOwner ? <UserBadge address={liveOwner} size={22} /> : "Collector"}
             </p>
             {liveLoaded ? (
               liveListing?.active ? (
-                <p className="big-price">
-                  {formatEther(liveListing.price)} QMS
-                  {qmsPriceUsdc !== undefined && (
-                    <span className="muted">
-                      {" "}
-                      ≈ ${(Number(formatEther(liveListing.price)) * qmsPriceUsdc).toFixed(2)} via QWAP
-                    </span>
-                  )}
-                </p>
+                <p className="big-price">{formatEther(liveListing.price)} QMS</p>
               ) : (
                 <p className="big-price muted">Not listed</p>
               )
             ) : nft.priceQms !== null ? (
-              <p className="big-price">
-                {nft.priceQms.toFixed(2)} QMS
-                {qmsPriceUsdc !== undefined && (
-                  <span className="muted"> ≈ ${(nft.priceQms * qmsPriceUsdc).toFixed(2)} via QWAP</span>
-                )}
-              </p>
+              <p className="big-price">{nft.priceQms.toFixed(2)} QMS</p>
             ) : (
               <p className="big-price muted">Not listed</p>
             )}
-            <p className="muted small">
-              Sale split: marketplace fee {feePct}%, creator royalty {royaltyPct}%, remainder to seller.
+            <p>
+              Fee {feePct}% · Royalty {royaltyPct}%
             </p>
 
             <div className="trait-grid">
               {nft.traits.map((trait) => (
                 <div key={trait.type} className="trait">
-                  <span className="muted small">{trait.type}</span>
+                  <span className="trait-type">{trait.type}</span>
                   <strong>{trait.value}</strong>
-                  <span className="muted small">{trait.rarityPct}% have this</span>
                 </div>
               ))}
             </div>
 
-            {!live && (
-              <p className="notice">
-                Demo mode: QIMISYU contracts are not deployed yet, so Buy / Offer / List are disabled.
-                Swap and balances are already live via QWAP.
-              </p>
-            )}
 
             {live && !address && (
               <button className="btn btn-primary" onClick={() => void connect()}>
@@ -366,7 +342,7 @@ export function ItemModal({
                       disabled={busy || !offerQms}
                       onClick={() => void run("Make offer", makeOffer)}
                     >
-                      Make offer (escrow)
+                      Make offer
                     </button>
                   </div>
                 )}
@@ -394,8 +370,8 @@ export function ItemModal({
                 )}
                 {liveOffers.length > 0 && (
                   <div>
-                    <p className="muted small" style={{ marginBottom: 6 }}>
-                      Active offers (escrowed on-chain, highest first)
+                    <p style={{ marginBottom: 6 }}>
+                      <strong>Offers</strong>
                     </p>
                     {liveOffers.map((offer) => (
                       <div
@@ -405,9 +381,7 @@ export function ItemModal({
                       >
                         <span style={{ flex: 1 }}>
                           <strong>{formatEther(offer.amount)} QMS</strong>{" "}
-                          <span className="muted small">
-                            from <UserBadge address={offer.buyer} size={20} />
-                          </span>
+                          <UserBadge address={offer.buyer} size={20} />
                         </span>
                         {isOwner && (
                           <button
@@ -422,9 +396,6 @@ export function ItemModal({
                     ))}
                   </div>
                 )}
-                <p className="muted small">
-                  Offers are escrowed on-chain in native QMS. Listing is non-custodial (approval only).
-                </p>
               </div>
             )}
 
@@ -441,8 +412,8 @@ export function ItemModal({
               </p>
             )}
             {approveHash && (
-              <p className="muted small">
-                🔗 Approval transaction:{" "}
+              <p>
+                Approval:{" "}
                 <a href={explorerTxUrl(approveHash)} target="_blank" rel="noreferrer">
                   View on QMSScan
                 </a>
@@ -455,19 +426,14 @@ export function ItemModal({
                 <a href={explorerTxUrl(tx.hash)} target="_blank" rel="noreferrer">
                   View on QMSScan
                 </a>
-                {tx.finalized === null && " · waiting for PQ finality…"}
-                {tx.finalized === true && " · Finalized ✓ (post-quantum finality layer)"}
-                {tx.finalized === false && " · finality not observed yet, check explorer"}
+                {tx.finalized === null && " · waiting for finality…"}
+                {tx.finalized === true && " · Finalized ✓"}
+                {tx.finalized === false && " · finality pending"}
               </p>
             )}
             {live && (
               <ActivityFeed compact tokenId={nft.tokenId} qmsPriceUsdc={qmsPriceUsdc} />
             )}
-            <p className="muted small">
-              Price reference: 1 QMS ≈ {qmsPriceUsdc !== undefined ? `$${qmsPriceUsdc.toFixed(4)}` : "…"} test
-              USDC on QWAP. Testnet value only. Fee example on 1 QMS:{" "}
-              {formatEther((parseEther("1") * BigInt(GENESIS.marketplaceFeeBps)) / 10_000n)} QMS.
-            </p>
           </div>
         </div>
       </div>

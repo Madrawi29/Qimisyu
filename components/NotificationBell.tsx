@@ -7,8 +7,7 @@
  * connected wallet (lib/notifications.ts): NFT sold, offer received,
  * offer accepted, purchases, mints, listings, cancellations, offers,
  * transfers and profile updates. There is no push backend — the list
- * refreshes on open and polls every 60s while the app is open, which
- * the panel footer states honestly.
+ * refreshes on open and polls every 60s while the app is open.
  *
  * Read state lives in localStorage per wallet address. Opening the
  * panel clears the badge; items that were unread at open stay
@@ -18,7 +17,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { relativeTime } from "@/components/ActivityFeed";
 import { UserAvatar } from "@/components/UserBadge";
-import { explorerTxUrl, shortAddress } from "@/lib/config";
+import { explorerTxUrl } from "@/lib/config";
 import {
   fetchNotifications,
   NOTIFICATION_ICON,
@@ -197,7 +196,7 @@ export function NotificationBell() {
     const profile = counterparty
       ? profiles.get(counterparty.toLowerCase())
       : undefined;
-    const label = profile?.name || (counterparty ? shortAddress(counterparty) : "someone");
+    const label = profile?.name || "a collector";
     return notification.detail.replace("{counterparty}", label);
   }
 
@@ -242,7 +241,7 @@ export function NotificationBell() {
 
           {!address ? (
             <div className="bell-empty">
-              <p>Connect your wallet to see notices for your NFTs — sales, offers and more.</p>
+              <p>Connect your wallet to see your notifications.</p>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -256,16 +255,13 @@ export function NotificationBell() {
             <p className="bell-empty muted">Loading notifications…</p>
           ) : error && items === undefined ? (
             <div className="bell-empty">
-              <p className="muted">Could not load notifications from QMSScan right now.</p>
+              <p className="muted">Notifications are unavailable right now.</p>
               <button type="button" className="btn" onClick={() => void refresh(true)}>
                 Try again
               </button>
             </div>
           ) : !items || items.length === 0 ? (
-            <p className="bell-empty muted">
-              No notifications yet. Sales, offers and other successful activity for your
-              wallet will show up here.
-            </p>
+            <p className="bell-empty muted">No notifications yet.</p>
           ) : (
             <ul className="bell-list">
               {items.map((notification) => {
@@ -323,10 +319,6 @@ export function NotificationBell() {
             </ul>
           )}
 
-          <p className="bell-panel-foot">
-            Notices refresh while the app is open (checked every minute) — no push
-            notifications when it is closed.
-          </p>
         </div>
       )}
     </div>

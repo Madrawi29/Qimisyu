@@ -108,7 +108,6 @@ export function ActivityFeed({
     <section className="activity" aria-label="Activity">
       <div className="activity-head">
         <h2>{compact ? "Item activity" : "Activity"}</h2>
-        {scopeLabel && <span className="muted small">{scopeLabel}</span>}
       </div>
 
       {!compact && (
@@ -127,23 +126,17 @@ export function ActivityFeed({
         </div>
       )}
 
-      {loading && <p className="muted">Loading live activity…</p>}
+      {loading && <p className="muted">Loading…</p>}
       {error && (
-        <p className="notice">
-          Could not load activity from QMSScan right now. History is read live from contract
-          logs — please try again in a moment.
-        </p>
+        <p className="notice">Activity is unavailable right now.</p>
       )}
       {!loading && !error && visible.length === 0 && (
-        <p className="muted">
-          No activity yet{scopeLabel ? ` for ${scopeLabel}` : ""}. Mints, listings, sales and
-          offers will appear here as they happen on-chain.
-        </p>
+        <p className="muted">No activity yet.</p>
       )}
 
       {visible.length > 0 && (
         <div className="activity-table">
-          <div className="activity-row activity-header muted small">
+          <div className="activity-row activity-header">
             <span>Event</span>
             <span>Item</span>
             <span>Price</span>
@@ -165,7 +158,6 @@ export function ActivityFeed({
 function ActivityRow({ item, qmsPriceUsdc }: { item: ActivityItem; qmsPriceUsdc?: number }) {
   const id = Number(item.tokenId);
   const known = DEMO_NFTS.find((n) => n.tokenId === id);
-  const priceQms = item.priceWei !== undefined ? Number(formatQms(item.priceWei)) : undefined;
   return (
     <div className="activity-row">
       <span className="activity-type">
@@ -181,9 +173,6 @@ function ActivityRow({ item, qmsPriceUsdc }: { item: ActivityItem; qmsPriceUsdc?
         {item.priceWei !== undefined ? (
           <>
             <strong>{formatQms(item.priceWei)} QMS</strong>
-            {qmsPriceUsdc !== undefined && priceQms !== undefined && (
-              <span className="muted small"> ≈ ${(priceQms * qmsPriceUsdc).toFixed(2)}</span>
-            )}
           </>
         ) : (
           <span className="muted">—</span>
@@ -193,7 +182,7 @@ function ActivityRow({ item, qmsPriceUsdc }: { item: ActivityItem; qmsPriceUsdc?
       <span className="muted">{known ? `#${known.rarityRank}` : "—"}</span>
       <AddressCell address={item.from} />
       <AddressCell address={item.to} />
-      <span className="muted small" title={item.timestamp.toLocaleString()}>
+      <span title={item.timestamp.toLocaleString()}>
         {relativeTime(item.timestamp)}
         {" · "}
         <a href={explorerTxUrl(item.txHash)} target="_blank" rel="noreferrer">

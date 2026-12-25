@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/NotificationBell";
 import { UserBadge } from "@/components/UserBadge";
-import { NFT_CONTRACTS_DEPLOYED, QMS_FAUCET_URL } from "@/lib/config";
+import { QMS_FAUCET_URL } from "@/lib/config";
 import { useWallet } from "@/lib/wallet";
 
 const NAV = [
@@ -22,13 +22,6 @@ export function Header() {
 
   return (
     <>
-      <div className="topbar">
-        <span>
-          QMS Testnet · test tokens have no value
-          {!NFT_CONTRACTS_DEPLOYED && " · NFT data is a labelled demo until contracts are deployed"}
-          {" · swap & balances are live via QWAP"}
-        </span>
-      </div>
       <header className="header">
         <Link href="/" className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -55,7 +48,7 @@ export function Header() {
           {address ? (
             onQms ? (
               <Link href="/profile" className="wallet-chip" aria-label="Your profile">
-                <UserBadge address={address} size={22} link={false} youLabel={false} />
+                <UserBadge address={address} size={22} link={false} youLabel={false} fallbackLabel="Profile" />
                 {balances && <span className="wallet-balance">{Number(balances.qms).toFixed(3)} QMS</span>}
               </Link>
             ) : (

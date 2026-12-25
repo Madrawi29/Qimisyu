@@ -5,13 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Address } from "viem";
 import { NftArt } from "@/components/NftArt";
 import { qimisyuCollectionAbi } from "@/lib/abis";
-import {
-  GENESIS,
-  QIMISYU_CONTRACTS,
-  explorerAddressUrl,
-  publicClient,
-  shortAddress,
-} from "@/lib/config";
+import { GENESIS, QIMISYU_CONTRACTS, explorerAddressUrl, publicClient } from "@/lib/config";
 import { LIVE_DROPS, UPCOMING_DROPS, type Drop } from "@/lib/drops";
 import { collectionStats, formatQms, type CollectionStats } from "@/lib/marketStats";
 import { getQmsPriceUsdc } from "@/lib/qwap";
@@ -105,12 +99,11 @@ function qmsStat(
   return wei === undefined ? emptyLabel : `${formatQms(wei)} QMS`;
 }
 
-function DropStat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function DropStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="directory-stat">
       <div className="label">{label}</div>
       <div className="value">{value}</div>
-      {sub && <div className="muted small">{sub}</div>}
     </div>
   );
 }
@@ -121,14 +114,12 @@ function LiveDropCard({
   stats,
   statsLoading,
   statsError,
-  qmsPrice,
 }: {
   drop: PageDrop;
   chain: ChainDropState | "error" | undefined;
   stats: CollectionStats | undefined;
   statsLoading: boolean;
   statsError: boolean;
-  qmsPrice: number | undefined;
 }) {
   const readyChain = chain !== undefined && chain !== "error" ? chain : undefined;
   const chainState = chain === undefined ? "loading" : chain === "error" ? "error" : "ready";
@@ -144,7 +135,6 @@ function LiveDropCard({
     <article className="directory-card">
       <div className="directory-art">
         <NftArt tokenId={drop.artwork.seed} hue={drop.artwork.hue} />
-        <span className="badge badge-chain">QMS TESTNET</span>
         <span className="badge badge-yours">{liveBadge(chain)}</span>
       </div>
       <div className="directory-body">
@@ -152,12 +142,6 @@ function LiveDropCard({
           {drop.name}
           {drop.symbol && <span className="muted"> · {drop.symbol}</span>}
         </div>
-        {drop.collectionAddress && (
-          <div className="muted small">{shortAddress(drop.collectionAddress)}</div>
-        )}
-        <p className="muted" style={{ margin: "10px 0 0", lineHeight: 1.55 }}>
-          {drop.description}
-        </p>
 
         <div className="directory-stats">
           <DropStat
@@ -169,21 +153,14 @@ function LiveDropCard({
                   ? "…"
                   : "Unavailable"
             }
-            sub={
-              readyChain && qmsPrice !== undefined
-                ? `≈ $${(Number(formatQms(readyChain.mintPriceWei)) * qmsPrice).toFixed(2)}`
-                : undefined
-            }
           />
           <DropStat
             label="Floor"
             value={qmsStat(stats?.floor, statsState, "No listings yet")}
-            sub={statsState === "ready" && stats ? `${stats.listedCount} listed` : undefined}
           />
           <DropStat
             label="Top offer"
             value={qmsStat(stats?.bestOffer, statsState, "No offers yet")}
-            sub={statsState === "ready" && stats ? `${stats.offerCount} offers` : undefined}
           />
         </div>
 
@@ -200,17 +177,14 @@ function LiveDropCard({
               >
                 <div style={{ width: `${mintedPct}%` }} />
               </div>
-              <div className="muted small" style={{ marginTop: 7 }}>
+              <div className="mint-progress-label">
                 {readyChain.totalMinted.toLocaleString()} /{" "}
-                {readyChain.maxSupply.toLocaleString()} minted (
-                {mintedPct.toFixed(mintedPct > 0 && mintedPct < 10 ? 1 : 0)}%)
+                {readyChain.maxSupply.toLocaleString()} minted
               </div>
             </>
           ) : (
-            <p className="muted small" style={{ margin: 0 }}>
-              {chainState === "loading"
-                ? "Reading mint progress on-chain…"
-                : "Mint progress unavailable — the collection contract could not be read right now."}
+            <p className="muted" style={{ margin: 0 }}>
+              {chainState === "loading" ? "Loading…" : "Mint progress unavailable."}
             </p>
           )}
         </div>
@@ -257,7 +231,6 @@ function UpcomingDropCard({ drop }: { drop: Drop }) {
     <article className="directory-card">
       <div className="directory-art">
         <NftArt tokenId={drop.artwork.seed} hue={drop.artwork.hue} />
-        <span className="badge badge-chain">QMS TESTNET</span>
         <span className="badge badge-yours" style={{ color: "var(--warn)", borderColor: "var(--warn)" }}>
           UPCOMING
         </span>
@@ -267,10 +240,7 @@ function UpcomingDropCard({ drop }: { drop: Drop }) {
           {drop.name}
           {drop.symbol && <span className="muted"> · {drop.symbol}</span>}
         </div>
-        {startsLabel && <div className="muted small">Mint opens {startsLabel}</div>}
-        <p className="muted" style={{ margin: "10px 0 0", lineHeight: 1.55 }}>
-          {drop.description}
-        </p>
+        {startsLabel && <div className="mint-progress-label">Mint opens {startsLabel}</div>}
         {(drop.collectionHref || drop.mintHref) && (
           <div className="hero-actions" style={{ marginTop: 18 }}>
             {drop.collectionHref && (
@@ -351,8 +321,7 @@ export default function DropsPage() {
               id: c.address.toLowerCase(),
               name: c.name,
               symbol: typeof c.symbol === "string" ? c.symbol : undefined,
-              description:
-                "Launched from this browser via QIMISYU Launch — mint is open on-chain. Other visitors see it once the indexer lands.",
+              description: "",
               artwork: { hue: 160, seed: 1 },
               collectionAddress: c.address as Address,
               collectionHref: explorerAddressUrl(c.address),
@@ -389,12 +358,7 @@ export default function DropsPage() {
   return (
     <>
       <section className="hero">
-        <p className="eyebrow">QMS Testnet · Drops</p>
         <h1>Drops on QIMISYU.</h1>
-        <p>
-          Mint collections as they launch on QMS — quantum-ready provenance with post-quantum
-          finality, honest pricing read live on-chain, and trading in the same app.
-        </p>
         <div className="hero-actions">
           <a className="btn btn-primary" href="#live-drops">
             View live drops
@@ -426,7 +390,6 @@ export default function DropsPage() {
               stats={collectionStats(stats, drop.collectionAddress)}
               statsLoading={statsLoading}
               statsError={statsError}
-              qmsPrice={qmsPrice}
             />
           ))}
         </div>
@@ -464,10 +427,6 @@ export default function DropsPage() {
             </div>
             <div style={{ flex: "1 1 260px" }}>
               <strong>No upcoming drops yet</strong>
-              <p className="muted" style={{ margin: "6px 0 0", lineHeight: 1.55 }}>
-                Nothing is announced right now — when the next collection is scheduled, it will
-                appear here with its mint date. Want yours to be next?
-              </p>
             </div>
             <Link className="btn" href="/launch">
               Launch a collection
@@ -489,7 +448,7 @@ export default function DropsPage() {
         </div>
         <div className="stats" style={{ margin: "18px 0 0" }}>
           <div className="stat">
-            <div className="label">QMS price (live, QWAP)</div>
+            <div className="label">QMS price</div>
             <div className="value">
               {qmsPrice !== undefined
                 ? `$${qmsPrice.toFixed(4)}`
@@ -497,7 +456,6 @@ export default function DropsPage() {
                   ? "Unavailable"
                   : "Loading…"}
             </div>
-            <div className="sub">1 QMS in test USDC, quoted on-chain</div>
           </div>
           <div className="stat">
             <div className="label">Active listings</div>
@@ -508,7 +466,6 @@ export default function DropsPage() {
                   ? "Unavailable"
                   : (marketplaceTotals?.listed ?? 0)}
             </div>
-            <div className="sub">Across collections on the marketplace</div>
           </div>
           <div className="stat">
             <div className="label">Active offers</div>
@@ -519,12 +476,10 @@ export default function DropsPage() {
                   ? "Unavailable"
                   : (marketplaceTotals?.offers ?? 0)}
             </div>
-            <div className="sub">Escrowed on-chain, verified live</div>
           </div>
           <div className="stat">
             <div className="label">Marketplace fee</div>
             <div className="value">{GENESIS.marketplaceFeeBps / 100}%</div>
-            <div className="sub">Creator royalty {GENESIS.royaltyBps / 100}% via ERC-2981</div>
           </div>
         </div>
       </section>

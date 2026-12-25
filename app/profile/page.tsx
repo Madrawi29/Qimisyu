@@ -11,11 +11,8 @@ import { qimisyuCollectionAbi, qimisyuProfilesAbi } from "@/lib/abis";
 import {
   NFT_CONTRACTS_DEPLOYED,
   QIMISYU_CONTRACTS,
-  QMS_EXPLORER_URL,
   QMS_FAUCET_URL,
-  explorerAddressUrl,
   publicClient,
-  shortAddress,
 } from "@/lib/config";
 import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
 import { collectionStats } from "@/lib/marketStats";
@@ -64,7 +61,6 @@ export default function ProfilePage() {
   const [qmsPrice, setQmsPrice] = useState<number | undefined>();
   const [ownedIds, setOwnedIds] = useState<number[] | undefined>();
   const [selected, setSelected] = useState<DemoNft | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Edit-form state, initialised once per wallet from the on-chain profile.
   const [nameInput, setNameInput] = useState("");
@@ -189,13 +185,8 @@ export default function ProfilePage() {
   if (!address) {
     return (
       <section className="hero">
-        <p className="eyebrow">Profile</p>
         <h1>Connect your wallet.</h1>
-        <p>
-          Claim your QIMISYU username and avatar, and see your QMS, test USDC and test USDT
-          balances read live from QMS Testnet. Use a throwaway testnet account — never a wallet
-          holding real funds.
-        </p>
+        <p>Use a testnet wallet — never one holding real funds.</p>
         <div className="hero-actions">
           <button className="btn btn-primary" onClick={() => void connect()}>
             Connect Wallet
@@ -268,45 +259,16 @@ export default function ProfilePage() {
       <section className="profile-head">
         <UserAvatar avatar={profile?.avatar} seed={displayName || address} size={96} />
         <div className="profile-head-text">
-          <p className="eyebrow" style={{ color: "var(--accent-2)", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", fontSize: "0.8rem", margin: "0 0 6px" }}>
-            Your profile
-          </p>
           <h1>{displayName || "Set your name"}</h1>
           {displayName ? (
-            <p className="muted" style={{ margin: "0 0 8px" }}>
-              Public profile:{" "}
-              <Link href={`/user/${encodeURIComponent(displayName)}`}>
-                qimisyu.vercel.app/user/{displayName}
-              </Link>{" "}
-              — other users see this name and avatar, not your address.
+            <p style={{ margin: 0 }}>
+              <Link href={`/user/${encodeURIComponent(displayName)}`}>View public profile</Link>
             </p>
           ) : (
-            <p className="muted" style={{ margin: "0 0 8px" }}>
-              {profile === undefined
-                ? "Loading your on-chain profile…"
-                : "You have no username yet, so other users see your short wallet address. Claim a name below and it replaces your address everywhere on QIMISYU."}
+            <p className="muted" style={{ margin: 0 }}>
+              {profile === undefined ? "Loading…" : "Claim a name below."}
             </p>
           )}
-          <div className="profile-address-small">
-            <span>{shortAddress(address)}</span>
-            <button
-              className="btn btn-ghost copy-btn"
-              onClick={() => {
-                void navigator.clipboard?.writeText(address).then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1600);
-                });
-              }}
-            >
-              {copied ? "Copied" : "Copy address"}
-            </button>
-            <a href={explorerAddressUrl(address)} target="_blank" rel="noreferrer">
-              QMSScan
-            </a>
-            <span>
-              {onQms ? "· QMS Testnet (19480)" : "· Wrong network"}
-            </span>
-          </div>
           {!onQms && (
             <button
               className="btn btn-warn"
@@ -321,11 +283,6 @@ export default function ProfilePage() {
 
       <section className="card" aria-label="Edit profile">
         <h2>{displayName ? "Edit profile" : "Claim your username"}</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Your name and avatar are stored on-chain in the QIMISYU profile registry — one
-          transaction, no account or password. Renaming releases your old name for anyone else
-          to claim.
-        </p>
         <div className="profile-form">
           <label>
             Username
@@ -339,7 +296,7 @@ export default function ProfilePage() {
             />
             {nameError && <span className="field-error">{nameError}</span>}
             {!nameError && nameStatus.kind === "checking" && (
-              <span className="field-hint">Checking availability on-chain…</span>
+              <span className="field-hint">Checking…</span>
             )}
             {!nameError && nameStatus.kind === "available" && (
               <span className="field-ok">“{nameInput}” is available ✓</span>
@@ -348,25 +305,16 @@ export default function ProfilePage() {
               <span className="field-ok">This is your current name ✓</span>
             )}
             {!nameError && nameStatus.kind === "taken" && (
-              <span className="field-error">
-                “{nameInput}” is already taken by another user. Names are unique
-                (case-insensitive) — try a variation.
-              </span>
+              <span className="field-error">“{nameInput}” is already taken.</span>
             )}
             {!nameError && nameStatus.kind === "error" && (
-              <span className="field-hint">
-                Could not check availability right now; the contract still enforces uniqueness
-                when you save.
-              </span>
+              <span className="field-hint">Could not check availability right now.</span>
             )}
-            <span className="field-hint">
-              3–20 characters: letters, numbers and underscores. Your public page will be
-              /user/{nameInput || "yourname"}.
-            </span>
+            <span className="field-hint">3–20 characters: letters, numbers, underscores.</span>
           </label>
 
           <div>
-            <p style={{ fontWeight: 600, fontSize: "0.92rem", margin: "0 0 8px" }}>Avatar</p>
+            <p style={{ fontWeight: 600, margin: "0 0 8px" }}>Avatar</p>
             <div className="avatar-mode-row" role="tablist" aria-label="Avatar type">
               <button
                 role="tab"
@@ -409,10 +357,6 @@ export default function ProfilePage() {
                     </button>
                   ))}
                 </div>
-                <p className="field-hint" style={{ marginTop: 8 }}>
-                  Built-in origami-cat avatars are drawn by the app — nothing to upload, and
-                  they always load.
-                </p>
               </>
             )}
 
@@ -427,28 +371,16 @@ export default function ProfilePage() {
                   aria-invalid={Boolean(avatarError && avatarUrl)}
                 />
                 {avatarError && avatarUrl && <span className="field-error">{avatarError}</span>}
-                <span className="field-hint">
-                  Paste a link to a photo you host elsewhere (https:// or ipfs://). Only the
-                  link is saved on-chain — uploading a file is not supported and no image is
-                  stored by QIMISYU, so the link must stay online for your photo to show.
-                </span>
+                <span className="field-hint">Photo link only — file upload is not supported.</span>
               </label>
             )}
 
-            {avatarMode === "none" && (
-              <p className="field-hint" style={{ marginTop: 10 }}>
-                A coloured origami-cat identicon generated from your name will be shown instead.
-              </p>
-            )}
           </div>
 
           <div className="profile-preview" aria-label="Profile preview">
             <UserAvatar avatar={avatarValue} seed={nameInput || address} size={64} />
             <div>
               <div className="preview-name">{nameInput || "Your name"}</div>
-              <div className="muted small">
-                Preview — this is how you appear in Activity, Holders, Offers and item pages.
-              </div>
             </div>
           </div>
 
@@ -460,7 +392,7 @@ export default function ProfilePage() {
             >
               {save.kind === "pending"
                 ? save.hash
-                  ? "Saving on-chain…"
+                  ? "Saving…"
                   : "Confirm in your wallet…"
                 : displayName
                   ? "Save profile"
@@ -485,8 +417,7 @@ export default function ProfilePage() {
             )}
             {save.kind === "done" && (
               <p className="notice notice-ok" style={{ marginTop: 14 }}>
-                Profile saved ✓ You now appear as <strong>{displayName || nameInput}</strong>{" "}
-                across QIMISYU.{" "}
+                Profile saved ✓{" "}
                 <Link href={`/user/${encodeURIComponent(displayName || nameInput)}`}>
                   View your public profile
                 </Link>
@@ -500,47 +431,34 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="stats" aria-label="Wallet balances (live)">
+      <section className="stats" aria-label="Wallet balances">
         <div className="stat">
-          <div className="label">QMS balance (live)</div>
+          <div className="label">QMS</div>
           <div className="value">{balances ? Number(balances.qms).toFixed(4) : "…"}</div>
-          <div className="sub">
-            {balances && qmsPrice !== undefined
-              ? `≈ $${(Number(balances.qms) * qmsPrice).toFixed(2)} via QWAP`
-              : "Native gas token"}
-          </div>
         </div>
         <div className="stat">
-          <div className="label">Test USDC (live)</div>
+          <div className="label">USDC</div>
           <div className="value">{balances ? Number(balances.usdc).toFixed(4) : "…"}</div>
-          <div className="sub">QWAP test stablecoin</div>
         </div>
         <div className="stat">
-          <div className="label">Test USDT (live)</div>
+          <div className="label">USDT</div>
           <div className="value">{balances ? Number(balances.usdt).toFixed(4) : "…"}</div>
-          <div className="sub">QWAP test stablecoin</div>
         </div>
         <div className="stat">
-          <div className="label">Genesis NFTs {NFT_CONTRACTS_DEPLOYED ? "(live)" : "(demo)"}</div>
+          <div className="label">Genesis NFTs</div>
           <div className="value">{ownedIds !== undefined ? ownedIds.length : NFT_CONTRACTS_DEPLOYED ? "…" : ownedDemo.length}</div>
-          <div className="sub">
-            <button className="btn btn-ghost" style={{ padding: "4px 12px" }} onClick={() => void refreshBalances()}>
-              Refresh balances
+          <div style={{ marginTop: 10 }}>
+            <button className="btn btn-ghost" onClick={() => void refreshBalances()}>
+              Refresh
             </button>
           </div>
         </div>
       </section>
 
       <section className="section">
-        <h2>Owned {NFT_CONTRACTS_DEPLOYED ? "" : "(demo)"}</h2>
-        {!NFT_CONTRACTS_DEPLOYED && (
-          <p className="notice">
-            Demo items: QIMISYU contracts are not deployed yet, so ownership below is illustrative.
-            Balances above are live.
-          </p>
-        )}
+        <h2>Owned</h2>
         {NFT_CONTRACTS_DEPLOYED && ownedIds !== undefined && ownedIds.length === 0 && (
-          <p className="muted">No Qimisyu Genesis NFTs in this wallet yet. Mint one on the Launchpad.</p>
+          <p className="muted">No Genesis NFTs yet.</p>
         )}
         <div className="grid">
           {(NFT_CONTRACTS_DEPLOYED
@@ -560,10 +478,10 @@ export default function ProfilePage() {
 
       <section className="section">
         <h2>Listed &amp; offers</h2>
-        <p className="muted">
+        <p>
           {myListedIds === undefined || myOfferCount === undefined
-            ? "Loading your live listings and escrowed offers…"
-            : `${myListedIds.length} active listing${myListedIds.length === 1 ? "" : "s"} · ${myOfferCount} active offer${myOfferCount === 1 ? "" : "s"} escrowed on-chain. Open an item to cancel a listing or offer.`}
+            ? "Loading…"
+            : `${myListedIds.length} listing${myListedIds.length === 1 ? "" : "s"} · ${myOfferCount} offer${myOfferCount === 1 ? "" : "s"}`}
         </p>
         <div className="grid">
           {(myListedIds ?? []).map(nftFor).map((nft) => (
@@ -579,10 +497,8 @@ export default function ProfilePage() {
             />
           ))}
         </div>
-        <p className="muted small">
-          <a href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">Faucet</a>
-          {" · "}
-          <a href={QMS_EXPLORER_URL} target="_blank" rel="noreferrer">QMSScan explorer</a>
+        <p>
+          <a href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">Get Test QMS</a>
         </p>
       </section>
 

@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Address } from "viem";
 import { qimisyuCollectionAbi } from "@/lib/abis";
-import {
-  GENESIS,
-  QIMISYU_CONTRACTS,
-  explorerAddressUrl,
-  publicClient,
-  shortAddress,
-} from "@/lib/config";
+import { GENESIS, QIMISYU_CONTRACTS, explorerAddressUrl, publicClient } from "@/lib/config";
 import {
   OWNER_SCAN_LIMIT,
   fetchOwners,
@@ -102,7 +96,6 @@ function CollectionCard({ card, loading }: { card: CardData; loading: boolean })
     <>
       <div className="directory-art">
         <NftArt tokenId={1} hue={card.yours ? 160 : 262} />
-        <span className="badge badge-chain">QMS TESTNET</span>
         {card.yours && (
           <span className="badge badge-yours">{ownerProfile?.name || "YOURS"}</span>
         )}
@@ -112,7 +105,6 @@ function CollectionCard({ card, loading }: { card: CardData; loading: boolean })
           {card.name}
           {card.symbol && <span className="muted"> · {card.symbol}</span>}
         </div>
-        <div className="muted small">Contract {shortAddress(card.address)}</div>
         <div className="directory-stats">
           <Stat label="Floor" value={qmsOrDash(card.floor, card.statsError, loading)} />
           <Stat label="Top offer" value={qmsOrDash(card.topOffer, card.statsError, loading)} />
@@ -127,12 +119,6 @@ function CollectionCard({ card, loading }: { card: CardData; loading: boolean })
           <Stat label="Owners" value={countOrDash(card.owners, false, loading)} />
           <Stat label="Items" value={countOrDash(card.itemsMinted, false, loading)} />
         </div>
-        {card.yours && (
-          <p className="muted small">
-            Full collection page for launched collections arrives with the indexer —
-            this card opens the contract on QMSScan for now.
-          </p>
-        )}
       </div>
     </>
   );
@@ -341,12 +327,7 @@ export function CollectionsDirectory() {
   return (
     <section>
       <div className="collection-header">
-        <div className="eyebrow">QIMISYU Marketplace</div>
         <h1>Marketplace</h1>
-        <p className="muted">
-          Browse collections on QMS Testnet. Open a collection to see its items,
-          offers, holders, traits, activity, and analytics.
-        </p>
       </div>
 
       <div className="collection-tabs" role="tablist" aria-label="Collection sorting">
@@ -363,12 +344,9 @@ export function CollectionsDirectory() {
         ))}
       </div>
 
-      {loading && <p className="muted">Loading live collection stats…</p>}
+      {loading && <p className="muted">Loading…</p>}
       {(statsError || activityError) && (
-        <p className="notice">
-          Some live stats could not be loaded from QMSScan right now; affected
-          numbers show as unavailable instead of estimates.
-        </p>
+        <p className="notice">Some stats are unavailable right now.</p>
       )}
 
       <div className="directory-grid">
@@ -377,13 +355,6 @@ export function CollectionsDirectory() {
         ))}
       </div>
 
-      {launched.length === 0 && (
-        <p className="muted small" style={{ marginTop: 18 }}>
-          Collections launched from this browser will appear here as “Your launched
-          collections”. Listing every user&apos;s collection for everyone needs an
-          indexer, which is still to come.
-        </p>
-      )}
     </section>
   );
 }

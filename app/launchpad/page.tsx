@@ -5,15 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { formatEther } from "viem";
 import { NftArt } from "@/components/NftArt";
 import { qimisyuCollectionAbi } from "@/lib/abis";
-import {
-  GENESIS,
-  NFT_CONTRACTS_DEPLOYED,
-  QIMISYU_CONTRACTS,
-  explorerAddressUrl,
-  publicClient,
-} from "@/lib/config";
+import { GENESIS, NFT_CONTRACTS_DEPLOYED, QIMISYU_CONTRACTS, publicClient } from "@/lib/config";
 import { DEMO_STATS } from "@/lib/demo";
-import { getQmsPriceUsdc } from "@/lib/qwap";
 import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
 
 const PHASE_LABELS = ["Closed", "Allowlist", "Public"] as const;
@@ -30,7 +23,6 @@ export default function LaunchpadPage() {
   const { address, onQms, walletClient, connect, refreshBalances } = useWallet();
   const [live, setLive] = useState<LiveState | undefined>();
   const [quantity, setQuantity] = useState(1);
-  const [qmsPrice, setQmsPrice] = useState<number | undefined>();
   const [status, setStatus] = useState<string | undefined>();
   const [txs, setTxs] = useState<TxEntry[]>([]);
   const [error, setError] = useState<string | undefined>();
@@ -56,19 +48,18 @@ export default function LaunchpadPage() {
         paused,
       });
     } catch {
-      setError("Could not read the collection contract. Check the deployed address and RPC.");
+      setError("Could not load the collection right now. Please try again.");
     }
   }, [collection]);
 
   useEffect(() => {
     void loadLive();
-    getQmsPriceUsdc().then(setQmsPrice).catch(() => undefined);
   }, [loadLive]);
 
   const minted = live?.totalMinted ?? DEMO_STATS.demoMinted;
   const supply = live?.maxSupply ?? GENESIS.maxSupply;
   const priceQms = live ? Number(formatEther(live.mintPriceWei)) : Number(GENESIS.mintPriceQms);
-  const phaseLabel = live ? PHASE_LABELS[live.phase] ?? "Unknown" : "Public (demo preview)";
+  const phaseLabel = live ? PHASE_LABELS[live.phase] ?? "Unknown" : "Public";
 
   async function mint() {
     if (!walletClient || !collection || !live) return;
@@ -88,7 +79,7 @@ export default function LaunchpadPage() {
       setTxs([{ label: "Mint transaction", hash }]);
       setStatus("Mint submitted — waiting for confirmation…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      setStatus(`Mint confirmed in block ${receipt.blockNumber}. Waiting for PQ finality…`);
+      setStatus("Mint confirmed. Waiting for finality…");
       const finalized = await waitForFinalized(receipt.blockNumber);
       setStatus(
         finalized
@@ -108,13 +99,7 @@ export default function LaunchpadPage() {
   return (
     <>
       <section className="hero">
-        <p className="eyebrow">Launchpad</p>
         <h1>{GENESIS.name}</h1>
-        <p>
-          The first QIMISYU collection: {GENESIS.maxSupply.toLocaleString()} quantum cores, each one
-          settling into a finalized QMS block. Creator royalty {GENESIS.royaltyBps / 100}% (ERC-2981),
-          marketplace fee {GENESIS.marketplaceFeeBps / 100}%.
-        </p>
       </section>
 
       <div className="modal-grid">
@@ -125,25 +110,20 @@ export default function LaunchpadPage() {
           <h2>Mint</h2>
           <div className="kv">
             <div>
-              <div className="muted small">Phase</div>
+              <div className="label">Phase</div>
               <strong>{phaseLabel}</strong>
               {live?.paused && <span className="muted"> · paused</span>}
             </div>
             <div>
-              <div className="muted small">Price</div>
-              <strong>
-                {priceQms} QMS
-                {qmsPrice !== undefined && (
-                  <span className="muted"> ≈ ${(priceQms * qmsPrice).toFixed(2)}</span>
-                )}
-              </strong>
+              <div className="label">Price</div>
+              <strong>{priceQms} QMS</strong>
             </div>
             <div>
-              <div className="muted small">Max per wallet</div>
+              <div className="label">Max per wallet</div>
               <strong>{GENESIS.maxPerWallet}</strong>
             </div>
             <div>
-              <div className="muted small">Minted {live ? "(live)" : "(demo)"}</div>
+              <div className="label">Minted</div>
               <strong>
                 {minted.toLocaleString()} / {supply.toLocaleString()}
               </strong>
@@ -164,9 +144,8 @@ export default function LaunchpadPage() {
                 </option>
               ))}
             </select>
-            <span className="muted">
-              Total {(priceQms * quantity).toFixed(2)} QMS
-              {qmsPrice !== undefined && ` ≈ $${(priceQms * quantity * qmsPrice).toFixed(2)}`}
+            <span>
+              Total <strong>{(priceQms * quantity).toFixed(2)} QMS</strong>
             </span>
           </div>
 
@@ -176,18 +155,13 @@ export default function LaunchpadPage() {
                 <button className="btn btn-primary full" disabled>
                   Mint — contracts not deployed yet
                 </button>
-                <p className="notice" style={{ marginTop: 14 }}>
-                  Demo preview: the QimisyuCollection contract is written and compiled, but not yet
-                  deployed to QMS Testnet. Minting unlocks as soon as the deployer wallet is funded
-                  from the faucet and the contract addresses are configured. Swap is already live.
-                </p>
               </>
             ) : !address ? (
               <button className="btn btn-primary full" onClick={() => void connect()}>
                 Connect Wallet to Mint
               </button>
             ) : !onQms ? (
-              <p className="notice">Switch your wallet to QMS Testnet (chain ID 19480) to mint.</p>
+              <p className="notice">Switch your wallet to QMS Testnet to mint.</p>
             ) : (
               <button
                 className="btn btn-primary full"
@@ -207,19 +181,6 @@ export default function LaunchpadPage() {
           <TxLinks txs={txs} />
           {error && <p className="notice notice-error" style={{ marginTop: 14 }}>{error}</p>}
 
-          {collection && (
-            <p className="muted small" style={{ marginTop: 14 }}>
-              Collection contract:{" "}
-              <a href={explorerAddressUrl(collection)} target="_blank" rel="noreferrer">
-                <code>{collection}</code>
-              </a>{" "}
-              — always verify the address on QMSScan before minting; beware copycat collections.
-            </p>
-          )}
-          <p className="muted small">
-            Reveal note: QMS PREVRANDAO is 0, so QIMISYU never uses on-chain randomness for mint
-            ordering or reveal. Metadata hashes are committed before mint (commit-reveal).
-          </p>
         </div>
       </div>
     </>

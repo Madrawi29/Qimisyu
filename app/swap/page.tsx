@@ -2,16 +2,9 @@
 
 import { TxLinks, type TxEntry } from "@/components/TxLinks";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatUnits, parseUnits } from "viem";
+import { formatUnits } from "viem";
 import { erc20Abi, qwapRouterAbi } from "@/lib/abis";
-import {
-  QWAP,
-  QWAP_APP_URL,
-  SWAP_TOKENS,
-  explorerAddressUrl,
-  publicClient,
-  type SwapTokenSymbol,
-} from "@/lib/config";
+import { QWAP, SWAP_TOKENS, publicClient, type SwapTokenSymbol } from "@/lib/config";
 import { applySlippage, getQuote, swapPath, type Quote } from "@/lib/qwap";
 import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
 
@@ -41,7 +34,7 @@ export default function SwapPage() {
       setQuoteError(undefined);
     } catch {
       setQuote(undefined);
-      setQuoteError("No QWAP quote for this pair/amount (insufficient liquidity or RPC error).");
+      setQuoteError("No quote for this pair or amount right now.");
     }
   }, [from, to, amountIn]);
 
@@ -82,7 +75,7 @@ export default function SwapPage() {
           args: [address, QWAP.router],
         });
         if (allowance < fresh.amountIn) {
-          setStatus(`Approving ${from} for the QWAP router…`);
+          setStatus(`Approving ${from}…`);
           const approveHash = await writeWithGasBuffer(walletClient, {
             address: fromToken.address,
             abi: erc20Abi as never,
@@ -124,7 +117,7 @@ export default function SwapPage() {
       setTxs((prev) => [...prev, { label: "Swap transaction", hash }]);
       setStatus("Swap submitted — waiting for confirmation…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      setStatus(`Swap confirmed in block ${receipt.blockNumber}. Waiting for PQ finality…`);
+      setStatus("Swap confirmed. Waiting for finality…");
       const finalized = await waitForFinalized(receipt.blockNumber);
       setStatus(
         finalized
@@ -147,16 +140,11 @@ export default function SwapPage() {
   return (
     <div className="swap-wrap">
       <section className="hero" style={{ textAlign: "center", margin: "0 auto" }}>
-        <p className="eyebrow">Powered by QWAP</p>
         <h1>Swap</h1>
-        <p>
-          Trade QMS, test USDC and test USDT through the live QWAP router on QMS Testnet. Quotes are
-          read on-chain; no QIMISYU contract sits in the middle.
-        </p>
       </section>
 
       <div className="swap-box">
-        <label className="muted small" htmlFor="amount-in">
+        <label className="swap-label" htmlFor="amount-in">
           You pay {balanceOf !== undefined && `· balance ${Number(balanceOf).toFixed(6)} ${from}`}
         </label>
         <div className="swap-row">
@@ -190,8 +178,8 @@ export default function SwapPage() {
           </button>
         </div>
 
-        <label className="muted small" htmlFor="amount-out">
-          You receive (estimated)
+        <label className="swap-label" htmlFor="amount-out">
+          You receive
         </label>
         <div className="swap-row">
           <input
@@ -225,7 +213,7 @@ export default function SwapPage() {
             </strong>
           </div>
           <div className="row">
-            <span>Price impact (est.)</span>
+            <span>Price impact</span>
             <strong>{quote ? `${quote.priceImpactPct.toFixed(2)}%` : "—"}</strong>
           </div>
           <div className="row">
@@ -258,7 +246,7 @@ export default function SwapPage() {
         {quoteError && <p className="notice notice-error">{quoteError}</p>}
         {insufficient && (
           <p className="notice">
-            Insufficient {from} balance. Get test QMS from the faucet, then swap a little into USDC/USDT.
+            Insufficient {from} balance.
           </p>
         )}
 
@@ -285,20 +273,6 @@ export default function SwapPage() {
         {error && <p className="notice notice-error" style={{ marginTop: 14 }}>{error}</p>}
       </div>
 
-      <p className="muted small" style={{ marginTop: 18, lineHeight: 1.7 }}>
-        QWAP Router:{" "}
-        <a href={explorerAddressUrl(QWAP.router)} target="_blank" rel="noreferrer">
-          <code>{QWAP.router}</code>
-        </a>
-        <br />
-        Liquidity pools and LP positions live on{" "}
-        <a href={QWAP_APP_URL} target="_blank" rel="noreferrer">
-          QWAP
-        </a>{" "}
-        — QIMISYU routes swaps there instead of fragmenting liquidity. Amounts use{" "}
-        {parseUnits("1", SWAP_TOKENS[from].decimals).toString()} base units per {from}; test tokens
-        have no monetary value.
-      </p>
     </div>
   );
 }

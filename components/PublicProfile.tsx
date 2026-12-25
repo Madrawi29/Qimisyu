@@ -134,9 +134,8 @@ export function PublicProfile({ name }: { name: string }) {
   if (resolution.kind === "loading") {
     return (
       <section className="hero">
-        <p className="eyebrow">Profile</p>
         <h1>{name}</h1>
-        <p>Looking up this user on-chain…</p>
+        <p className="muted">Loading…</p>
       </section>
     );
   }
@@ -144,13 +143,7 @@ export function PublicProfile({ name }: { name: string }) {
   if (resolution.kind === "not-found") {
     return (
       <section className="hero">
-        <p className="eyebrow">Profile</p>
         <h1>No user named “{name}”.</h1>
-        <p>
-          Nobody has claimed this username on QIMISYU yet — it may be misspelled, or its owner
-          renamed and released it. Names are claimed on the Profile page, first come, first
-          served.
-        </p>
         <div className="hero-actions">
           <Link className="btn btn-primary" href="/profile">
             Claim your username
@@ -166,12 +159,8 @@ export function PublicProfile({ name }: { name: string }) {
   if (resolution.kind === "error") {
     return (
       <section className="hero">
-        <p className="eyebrow">Profile</p>
         <h1>{name}</h1>
-        <p className="notice">
-          Could not read the profile registry from QMS Testnet right now. Please try again in a
-          moment.
-        </p>
+        <p className="notice">This profile is unavailable right now.</p>
       </section>
     );
   }
@@ -181,59 +170,39 @@ export function PublicProfile({ name }: { name: string }) {
       <section className="profile-head">
         <UserAvatar avatar={profile?.avatar} seed={displayName} size={96} alt={displayName} />
         <div className="profile-head-text">
-          <p
-            className="eyebrow"
-            style={{
-              color: "var(--accent-2)",
-              fontWeight: 700,
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              fontSize: "0.8rem",
-              margin: "0 0 6px",
-            }}
-          >
-            QIMISYU user
-          </p>
           <h1>{displayName}</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            Collector on QMS Testnet · {GENESIS.name}
-            {isSelf && (
-              <>
-                {" · "}
-                <Link href="/profile">Edit your profile</Link>
-              </>
-            )}
-          </p>
+          {isSelf && (
+            <p style={{ margin: 0 }}>
+              <Link href="/profile">Edit your profile</Link>
+            </p>
+          )}
         </div>
       </section>
 
       <section className="stats" aria-label={`${displayName} statistics`}>
         <div className="stat">
-          <div className="label">Genesis items owned</div>
+          <div className="label">Items</div>
           <div className="value">{ownedCount !== undefined ? ownedCount : "…"}</div>
-          <div className="sub">Read live on-chain</div>
         </div>
         <div className="stat">
-          <div className="label">Listed for sale</div>
+          <div className="label">Listed</div>
           <div className="value">
             {listedCount !== undefined ? listedCount : statsLoading ? "…" : "—"}
           </div>
-          <div className="sub">Active marketplace listings</div>
         </div>
         <div className="stat">
-          <div className="label">Active offers</div>
+          <div className="label">Offers</div>
           <div className="value">
             {offerCount !== undefined ? offerCount : statsLoading ? "…" : "—"}
           </div>
-          <div className="sub">Escrowed on-chain in QMS</div>
         </div>
       </section>
 
       <section className="section">
         <h2>Items owned</h2>
-        {ownedIds === undefined && <p className="muted">Loading items from the collection contract…</p>}
+        {ownedIds === undefined && <p className="muted">Loading…</p>}
         {ownedIds !== undefined && ownedIds.length === 0 && (
-          <p className="muted">{displayName} does not own any {GENESIS.name} items yet.</p>
+          <p className="muted">No items yet.</p>
         )}
         <div className="grid">
           {(ownedIds ?? []).map(nftFor).map((nft) => (
@@ -250,9 +219,7 @@ export function PublicProfile({ name }: { name: string }) {
           ))}
         </div>
         {ownedCount !== undefined && ownedCount > OWNED_GRID_LIMIT && (
-          <p className="muted small">
-            Showing the first {OWNED_GRID_LIMIT} of {ownedCount} items.
-          </p>
+          <p>Showing {OWNED_GRID_LIMIT} of {ownedCount} items.</p>
         )}
       </section>
 

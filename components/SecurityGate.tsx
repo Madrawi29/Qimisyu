@@ -130,8 +130,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
         <h1 style={{ fontSize: "1.4rem", margin: "16px 0 8px" }}>QIMISYU</h1>
         {phase === "checking" ? (
           <>
-            <p className="muted">Checking your browser before accessing QIMISYU…</p>
-            <p className="muted small">This security check protects the marketplace from bots.</p>
+            <p className="muted">Checking your browser…</p>
             {TURNSTILE_SITE_KEY ? (
               <div ref={widgetRef} style={{ display: "flex", justifyContent: "center", marginTop: 16 }} />
             ) : (
@@ -142,11 +141,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            <p className="error">Security check failed.</p>
-            <p className="muted small">
-              Your browser could not be verified. Disable automation tools or try another browser,
-              then reload.
-            </p>
+            <p className="error">Security check failed. Try another browser, then reload.</p>
             <button className="btn btn-primary" onClick={() => window.location.reload()}>
               Try again
             </button>
