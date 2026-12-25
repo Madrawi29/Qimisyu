@@ -153,8 +153,8 @@ export default function PrivyBridge({
       appId={PRIVY_APP_ID}
       config={{
         appearance: {
-          theme: "dark",
-          accentColor: "#8b7cf6",
+          theme: "light",
+          accentColor: "#2727e6",
           // Origami sleeping cat, same mark as the header/favicon.
           logo: "/logo.svg",
           landingHeader: "Log in to QIMISYU",

@@ -76,14 +76,14 @@ export interface AvatarPreset {
 
 /** Built-in origami-cat avatars — pure SVG, no binary files. */
 export const AVATAR_PRESETS: AvatarPreset[] = [
-  { id: "violet", label: "Origami Violet", bg: ["#2a1b5e", "#7c5cff"], face: "#ede9ff", facet: "#c9bcff", ear: "#7c5cff", accent: "#22d3ee", eyes: "closed", blush: true },
-  { id: "cyan", label: "Origami Cyan", bg: ["#083344", "#0891b2"], face: "#ecfeff", facet: "#a5f3fc", ear: "#0e7490", accent: "#fbbf24", eyes: "open", blush: false },
-  { id: "mint", label: "Origami Mint", bg: ["#052e22", "#059669"], face: "#ecfdf5", facet: "#a7f3d0", ear: "#047857", accent: "#f472b6", eyes: "closed", blush: true },
-  { id: "amber", label: "Origami Amber", bg: ["#451a03", "#d97706"], face: "#fffbeb", facet: "#fde68a", ear: "#b45309", accent: "#7c5cff", eyes: "wink", blush: true },
-  { id: "rose", label: "Origami Rose", bg: ["#4c0519", "#e11d48"], face: "#fff1f2", facet: "#fecdd3", ear: "#be123c", accent: "#22d3ee", eyes: "open", blush: true },
-  { id: "ocean", label: "Origami Ocean", bg: ["#172554", "#2563eb"], face: "#eff6ff", facet: "#bfdbfe", ear: "#1d4ed8", accent: "#34d399", eyes: "closed", blush: false },
-  { id: "lime", label: "Origami Lime", bg: ["#1a2e05", "#65a30d"], face: "#f7fee7", facet: "#d9f99d", ear: "#4d7c0f", accent: "#f59e0b", eyes: "open", blush: false },
-  { id: "coral", label: "Origami Coral", bg: ["#431407", "#ea580c"], face: "#fff7ed", facet: "#fed7aa", ear: "#c2410c", accent: "#38bdf8", eyes: "wink", blush: true },
+  { id: "violet", label: "Origami Violet", bg: ["#e6e9fc", "#ffb3c9"], face: "#ede9ff", facet: "#c9bcff", ear: "#7c5cff", accent: "#22d3ee", eyes: "closed", blush: true },
+  { id: "cyan", label: "Origami Cyan", bg: ["#ecfeff", "#a5f3fc"], face: "#ecfeff", facet: "#a5f3fc", ear: "#0e7490", accent: "#fbbf24", eyes: "open", blush: false },
+  { id: "mint", label: "Origami Mint", bg: ["#ecfdf5", "#a7f3d0"], face: "#ecfdf5", facet: "#a7f3d0", ear: "#047857", accent: "#f472b6", eyes: "closed", blush: true },
+  { id: "amber", label: "Origami Amber", bg: ["#fffbeb", "#fde68a"], face: "#fffbeb", facet: "#fde68a", ear: "#b45309", accent: "#7c5cff", eyes: "wink", blush: true },
+  { id: "rose", label: "Origami Rose", bg: ["#fff1f2", "#fecdd3"], face: "#fff1f2", facet: "#fecdd3", ear: "#be123c", accent: "#22d3ee", eyes: "open", blush: true },
+  { id: "ocean", label: "Origami Ocean", bg: ["#eff6ff", "#bfdbfe"], face: "#eff6ff", facet: "#bfdbfe", ear: "#1d4ed8", accent: "#34d399", eyes: "closed", blush: false },
+  { id: "lime", label: "Origami Lime", bg: ["#f7fee7", "#d9f99d"], face: "#f7fee7", facet: "#d9f99d", ear: "#4d7c0f", accent: "#f59e0b", eyes: "open", blush: false },
+  { id: "coral", label: "Origami Coral", bg: ["#fff7ed", "#fed7aa"], face: "#fff7ed", facet: "#fed7aa", ear: "#c2410c", accent: "#38bdf8", eyes: "wink", blush: true },
 ];
 
 export function presetAvatarValue(presetId: string): string {
@@ -158,10 +158,10 @@ export function fallbackAvatarDataUri(seed: string): string {
   const eyes = (["closed", "open", "wink"] as const)[hash % 3];
   return svgDataUri(
     catSvg({
-      bg: [`hsl(${hue} 65% 16%)`, `hsl(${hue} 75% 45%)`],
+      bg: [`hsl(${hue} 90% 92%)`, `hsl(${hue} 85% 78%)`],
       face: `hsl(${hue} 80% 94%)`,
       facet: `hsl(${hue} 75% 80%)`,
-      ear: `hsl(${hue} 70% 38%)`,
+      ear: `hsl(${hue} 75% 55%)`,
       accent: `hsl(${(hue + 150) % 360} 85% 60%)`,
       eyes,
       blush: hash % 2 === 0,

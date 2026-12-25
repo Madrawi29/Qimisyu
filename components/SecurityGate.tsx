@@ -127,7 +127,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
       try {
         widgetIdRef.current = turnstile.render(widgetRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
-          theme: "dark",
+          theme: "light",
           callback: verify,
           // Expired token: reset in place so a fresh token is issued
           // without reloading the page.
