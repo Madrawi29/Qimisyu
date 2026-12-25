@@ -136,8 +136,17 @@ export function NotificationBell() {
     }
     setReadIds(loadReadIds(address));
     void refresh(false);
-    const timer = setInterval(() => void refresh(true), POLL_MS);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh(true);
+    }, POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [address, refresh]);
 
   // Close on outside click / Escape.

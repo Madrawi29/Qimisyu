@@ -15,7 +15,7 @@ export default function OpenGraphImage() {
           height: "100%",
           display: "flex",
           alignItems: "center",
-          background: "linear-gradient(135deg, #1b1440 0%, #0a0a18 70%)",
+          background: "#09090c",
           padding: "70px 80px",
           fontFamily: "sans-serif",
         }}
@@ -57,10 +57,10 @@ export default function OpenGraphImage() {
           <div style={{ fontSize: 104, fontWeight: 800, letterSpacing: 4, color: "#ffffff" }}>
             QIMISYU
           </div>
-          <div style={{ fontSize: 40, lineHeight: 1.3, color: "#c4b5fd", marginTop: 18, maxWidth: 560 }}>
+          <div style={{ fontSize: 40, lineHeight: 1.3, color: "#a8a8b3", marginTop: 18, maxWidth: 560 }}>
             The quantum-ready NFT marketplace on QMS
           </div>
-          <div style={{ fontSize: 30, color: "#67e8f9", marginTop: 30 }}>
+          <div style={{ fontSize: 30, color: "#b9b0ff", marginTop: 30 }}>
             Launchpad · Marketplace · Swap
           </div>
         </div>

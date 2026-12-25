@@ -115,26 +115,18 @@ export function SecurityGate({ children }: { children: ReactNode }) {
   if (phase === "passed") return <>{children}</>;
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-      }}
-    >
-      <div className="card" style={{ maxWidth: 460, width: "100%", textAlign: "center" }}>
+    <div className="sec">
+      <div className="card sec-card">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.svg" alt="QIMISYU" width={72} height={72} style={{ borderRadius: 16 }} />
-        <h1 style={{ fontSize: "1.4rem", margin: "16px 0 8px" }}>QIMISYU</h1>
+        <img src="/logo.svg" alt="QIMISYU" width={72} height={72} className="sec-logo" />
+        <h1 className="sec-title">QIMISYU</h1>
         {phase === "checking" ? (
           <>
             <p className="muted">Checking your browser…</p>
             {TURNSTILE_SITE_KEY ? (
-              <div ref={widgetRef} style={{ display: "flex", justifyContent: "center", marginTop: 16 }} />
+              <div ref={widgetRef} className="sec-widget" />
             ) : (
-              <p aria-label="checking" style={{ fontSize: "1.6rem", marginTop: 12 }}>
+              <p aria-label="checking" className="sec-check">
                 🛡️
               </p>
             )}

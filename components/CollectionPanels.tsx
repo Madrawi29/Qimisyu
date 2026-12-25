@@ -319,10 +319,10 @@ function Sparkline({ points, unit }: { points: SeriesPoint[]; unit: string }) {
       preserveAspectRatio="none"
     >
       {points.length > 1 && (
-        <polyline points={line} fill="none" stroke="var(--accent-2)" strokeWidth="2" />
+        <polyline points={line} fill="none" stroke="var(--a2)" strokeWidth="2" />
       )}
       {points.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={y(p.value)} r="2.5" fill="var(--accent-2)">
+        <circle key={i} cx={x(i)} cy={y(p.value)} r="2.5" fill="var(--a2)">
           <title>
             {new Date(p.time).toLocaleString()} — {p.value} {unit}
           </title>
