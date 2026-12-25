@@ -87,6 +87,34 @@ begitu desainnya, tidak ada jalur istimewa:
 - [ ] Peringatan phishing MetaMask bisa muncul lagi di domain baru —
       lihat langkah 9.
 
+## 7b. Aktifkan login Privy (email / Google / wallet)
+
+Kode sudah terintegrasi dan App ID Mad sudah terpasang sebagai
+default. Yang masih harus Mad aktifkan sendiri di dashboard Privy
+sebelum login berfungsi di live:
+
+- [x] App Privy dibuat Mad; App ID publik dipasang sebagai default di
+      `lib/config.ts` (env `NEXT_PUBLIC_PRIVY_APP_ID` tetap bisa
+      menimpa, tidak perlu set env di Vercel).
+- [ ] **Configuration > Authentication**: nyalakan **Email**, **Google**,
+      dan **Wallet**. Embedded wallets: aktifkan pembuatan wallet
+      Ethereum untuk pengguna tanpa wallet (di kode sudah
+      `createOnLogin: users-without-wallets`).
+- [ ] **Configuration > App settings > Domains > Allowed Origins**:
+      tambahkan `https://qimisyu.vercel.app` dan
+      `http://localhost:3000` (port wajib untuk localhost). Domain
+      sendiri ditambahkan nanti bila langkah 7 diambil. Preview
+      `*.vercel.app` generik tidak bisa di-whitelist oleh Privy.
+- [x] App ID publik sudah di kode sebagai default; **App Secret jangan
+      pernah** masuk frontend/env `NEXT_PUBLIC_`/chat.
+- [ ] Uji dari incognito + HP: tombol header jadi **Log in** → login
+      email (kode OTP) → embedded wallet terbentuk di QMS Testnet →
+      ambil test QMS dari faucet ke wallet itu → mint Genesis.
+      Ulangi dengan Google dan dengan MetaMask/WalletConnect.
+      Pastikan gerbang Turnstile tetap lolos dan tidak ada error CSP
+      di console (frame/connect Privy sudah diizinkan di
+      `next.config.ts`).
+
 ## 8. Uji wallet sungguhan (Coobee + satu wallet lain)
 
 Jalankan persis seperti pengguna baru, catat tx yang gagal:

@@ -1,9 +1,13 @@
 "use client";
 
 /**
- * Minimal injected-wallet (EIP-1193) integration via viem.
- * Deliberately no Privy / wagmi dependency for MVP 1: fewer env failure
- * modes, works with MetaMask / Rabby / OKX on QMS Testnet.
+ * Wallet abstraction every page uses. Two backends, one interface:
+ * - Privy (when NEXT_PUBLIC_PRIVY_APP_ID is set): email/Google login,
+ *   embedded wallet for users without one, external wallets
+ *   (MetaMask/Rabby/Coinbase/WalletConnect) via the Privy modal.
+ *   The SDK is dynamic-imported only in that case (lib/privy-bridge).
+ * - Injected EIP-1193 fallback (no App ID): MetaMask / Rabby / OKX,
+ *   exactly the pre-Privy behavior, so a missing env never locks users out.
  */
 import {
   createContext,
@@ -24,9 +28,12 @@ import {
   type EIP1193Provider,
   type WalletClient,
 } from "viem";
+import dynamic from "next/dynamic";
 import { erc20Abi } from "./abis";
+import type { PrivyWalletState } from "./privy-bridge";
 import { friendlyError } from "./errors";
 import {
+  PRIVY_ENABLED,
   QMS_CHAIN_ID,
   QMS_CHAIN_ID_HEX,
   QMS_EXPLORER_URL,
@@ -36,10 +43,10 @@ import {
   qmsTestnet,
 } from "./config";
 
-declare global {
-  interface Window {
-    ethereum?: EIP1193Provider;
-  }
+/** Injected provider, typed locally (Privy's types own Window.ethereum). */
+function injectedProvider(): EIP1193Provider | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as { ethereum?: EIP1193Provider }).ethereum;
 }
 
 export interface Balances {
@@ -57,8 +64,11 @@ interface WalletState {
   error?: string;
   balances?: Balances;
   walletClient?: WalletClient;
-  /** False once we know no injected wallet exists; true until checked. */
+  /** False once we know no injected wallet exists; true until checked.
+      Always true with Privy: email/Google login needs no extension. */
   hasWallet: boolean;
+  /** True when Privy login (email/Google/wallet) is configured. */
+  privyEnabled: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
   clearError: () => void;
@@ -68,6 +78,10 @@ interface WalletState {
 }
 
 const WalletContext = createContext<WalletState | null>(null);
+
+// Privy SDK loads only when an App ID is configured; otherwise this
+// component is never rendered and the chunk is never fetched.
+const PrivyBridge = dynamic(() => import("./privy-bridge"), { ssr: false });
 
 export function useWallet(): WalletState {
   const ctx = useContext(WalletContext);
@@ -82,18 +96,41 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | undefined>();
   const [balances, setBalances] = useState<Balances | undefined>();
   const [hasWallet, setHasWallet] = useState(true);
+  const [privy, setPrivy] = useState<PrivyWalletState | undefined>();
+  const privyRef = useRef<PrivyWalletState | undefined>(undefined);
+  const onPrivyState = useCallback((next: PrivyWalletState) => {
+    const prev = privyRef.current;
+    privyRef.current = next;
+    if (
+      !prev ||
+      prev.ready !== next.ready ||
+      prev.authenticated !== next.authenticated ||
+      prev.address !== next.address ||
+      prev.chainId !== next.chainId ||
+      prev.provider !== next.provider
+    ) {
+      setPrivy(next);
+    }
+  }, []);
+
+  // With Privy configured it is the source of truth (embedded or
+  // external wallet); without it, the injected wallet state below is.
+  const effectiveAddress = PRIVY_ENABLED ? privy?.address : address;
+  const effectiveChainId = PRIVY_ENABLED ? privy?.chainId : chainId;
   const addressRef = useRef<Address | undefined>(undefined);
-  addressRef.current = address;
+  addressRef.current = effectiveAddress;
   const balanceSeqRef = useRef(0);
 
   const walletClient = useMemo<WalletClient | undefined>(() => {
-    if (typeof window === "undefined" || !window.ethereum || !address) return undefined;
+    if (!effectiveAddress) return undefined;
+    const provider = PRIVY_ENABLED ? privy?.provider : injectedProvider();
+    if (!provider) return undefined;
     return createWalletClient({
-      account: address,
+      account: effectiveAddress,
       chain: qmsTestnet,
-      transport: custom(window.ethereum),
+      transport: custom(provider),
     });
-  }, [address]);
+  }, [effectiveAddress, privy?.provider]);
 
   const refreshBalances = useCallback(async () => {
     const account = addressRef.current;
@@ -133,13 +170,22 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const switchToQms = useCallback(async () => {
     // Never rejects: every caller is a button handler, and an unhandled
     // rejection would leave the user with no visible explanation.
-    if (typeof window === "undefined" || !window.ethereum) {
+    if (PRIVY_ENABLED) {
+      setError(undefined);
+      try {
+        await privyRef.current?.switchToQms();
+      } catch (err) {
+        setError(friendlyError(err, "Could not switch to QMS Testnet. Please try again."));
+      }
+      return;
+    }
+    if (typeof window === "undefined" || !injectedProvider()) {
       setError("No wallet found. Install MetaMask, Rabby or OKX Wallet, then try again.");
       return;
     }
     setError(undefined);
     try {
-      await window.ethereum.request({
+      await injectedProvider()!.request({
         method: "wallet_switchEthereumChain",
         params: [{ chainId: QMS_CHAIN_ID_HEX }],
       });
@@ -151,7 +197,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       }
       // Chain not added yet: add it (wallets switch to it on add).
       try {
-        await window.ethereum.request({
+        await injectedProvider()!.request({
           method: "wallet_addEthereumChain",
           params: [
             {
@@ -171,20 +217,30 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const connect = useCallback(async () => {
     setError(undefined);
-    if (typeof window === "undefined" || !window.ethereum) {
+    if (PRIVY_ENABLED) {
+      // Privy modal: email, Google, or an external wallet. Users
+      // without a wallet get an embedded one on login.
+      if (!privyRef.current?.ready) {
+        setError("Login is still loading. Please try again in a moment.");
+        return;
+      }
+      privyRef.current.login();
+      return;
+    }
+    if (typeof window === "undefined" || !injectedProvider()) {
       setError("No EVM wallet found. Install MetaMask, Rabby or OKX Wallet, then reload.");
       return;
     }
     setConnecting(true);
     try {
-      const accounts = (await window.ethereum.request({
+      const accounts = (await injectedProvider()!.request({
         method: "eth_requestAccounts",
       })) as Address[];
       if (!accounts[0]) {
         setError("No account was shared by your wallet. Please try again.");
         return;
       }
-      const chainHex = (await window.ethereum.request({ method: "eth_chainId" })) as string;
+      const chainHex = (await injectedProvider()!.request({ method: "eth_chainId" })) as string;
       setAddress(accounts[0]);
       setChainId(parseInt(chainHex, 16));
       if (parseInt(chainHex, 16) !== QMS_CHAIN_ID) {
@@ -200,6 +256,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [switchToQms]);
 
   const disconnect = useCallback(() => {
+    if (PRIVY_ENABLED) {
+      balanceSeqRef.current += 1;
+      setBalances(undefined);
+      setError(undefined);
+      void privyRef.current?.logout().catch(() => undefined);
+      return;
+    }
     // Injected wallets cannot be force-disconnected from a web page.
     // Clear local state and best-effort revoke the account permission
     // (supported by MetaMask; ignored where unsupported), so a reload
@@ -208,8 +271,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setAddress(undefined);
     setBalances(undefined);
     setError(undefined);
-    if (typeof window !== "undefined" && window.ethereum) {
-      window.ethereum
+    if (typeof window !== "undefined" && injectedProvider()) {
+      injectedProvider()!
         .request({
           method: "wallet_revokePermissions",
           params: [{ eth_accounts: {} }],
@@ -221,12 +284,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const clearError = useCallback(() => setError(undefined), []);
 
   useEffect(() => {
+    // Privy owns connection state when configured; do not also restore
+    // an injected account behind its back.
+    if (PRIVY_ENABLED) return;
     if (typeof window === "undefined") return;
-    if (!window.ethereum) {
+    if (!injectedProvider()) {
       // Some wallets inject late; re-check once on the EIP-6963-ish
       // initialization event and after a short grace period.
       setHasWallet(false);
-      const recheck = () => setHasWallet(Boolean(window.ethereum));
+      const recheck = () => setHasWallet(Boolean(injectedProvider()));
       window.addEventListener("ethereum#initialized", recheck);
       const timer = setTimeout(recheck, 1_500);
       return () => {
@@ -235,7 +301,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       };
     }
     setHasWallet(true);
-    const eth = window.ethereum as EIP1193Provider & {
+    const eth = injectedProvider()! as EIP1193Provider & {
       on?: (event: string, handler: (...args: never[]) => void) => void;
       removeListener?: (event: string, handler: (...args: never[]) => void) => void;
     };
@@ -272,19 +338,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (address) void refreshBalances();
+    if (effectiveAddress) void refreshBalances();
     else setBalances(undefined);
-  }, [address, chainId, refreshBalances]);
+  }, [effectiveAddress, effectiveChainId, refreshBalances]);
 
   const value: WalletState = {
-    address,
-    chainId,
-    onQms: chainId === QMS_CHAIN_ID,
+    address: effectiveAddress,
+    chainId: effectiveChainId,
+    onQms: effectiveChainId === QMS_CHAIN_ID,
     connecting,
     error,
     balances,
     walletClient,
-    hasWallet,
+    hasWallet: PRIVY_ENABLED || hasWallet,
+    privyEnabled: PRIVY_ENABLED,
     connect,
     disconnect,
     clearError,
@@ -292,7 +359,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     refreshBalances,
   };
 
-  return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
+  return (
+    <WalletContext.Provider value={value}>
+      {PRIVY_ENABLED ? <PrivyBridge onState={onPrivyState} /> : null}
+      {children}
+    </WalletContext.Provider>
+  );
 }
 
 /**

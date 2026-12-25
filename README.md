@@ -77,9 +77,13 @@ beware copycat collections with similar names.
 
 Network: QMS Testnet, chain ID **19480**, RPC
 `https://rpc.testnet.qms.finance`, explorer https://testnet.qmsscan.io,
-gas faucet https://faucet.testnet.qms.finance. Wallet connection is a
-minimal injected-wallet (EIP-1193) integration — MetaMask / Rabby / OKX —
-with one-click add/switch to QMS Testnet. No Privy, no wagmi.
+gas faucet https://faucet.testnet.qms.finance. Wallet connection uses
+Privy when `NEXT_PUBLIC_PRIVY_APP_ID` is set — email or Google login,
+an embedded EVM wallet created automatically for users without one, or
+an external wallet (MetaMask / Rabby / Coinbase / WalletConnect) — all
+on QMS Testnet. Without an App ID the app falls back to a minimal
+injected-wallet (EIP-1193) integration — MetaMask / Rabby / OKX — with
+one-click add/switch to QMS Testnet.
 
 ## Run locally
 

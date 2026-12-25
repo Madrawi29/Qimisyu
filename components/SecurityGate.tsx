@@ -24,13 +24,20 @@ const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const SCRIPT_TIMEOUT_MS = 15_000;
 const VERIFY_TIMEOUT_MS = 15_000;
 
+interface TurnstileApi {
+  render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId?: string) => void;
+}
+
+/** Typed locally: Privy's bundled types also declare Window.turnstile. */
+function turnstileApi(): TurnstileApi | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as { turnstile?: TurnstileApi }).turnstile;
+}
+
 declare global {
   interface Window {
-    turnstile?: {
-      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
-      reset: (widgetId?: string) => void;
-      remove: (widgetId?: string) => void;
-    };
     onQimisyuTurnstile?: () => void;
   }
 }
@@ -103,13 +110,14 @@ export function SecurityGate({ children }: { children: ReactNode }) {
     };
 
     const renderWidget = () => {
-      if (stale() || !widgetRef.current || !window.turnstile) return;
+      const turnstile = turnstileApi();
+      if (stale() || !widgetRef.current || !turnstile) return;
       if (timeout) clearTimeout(timeout);
       // Fresh container contents for every attempt (retry after expiry /
       // error must not stack widgets).
       if (widgetIdRef.current) {
         try {
-          window.turnstile.remove(widgetIdRef.current);
+          turnstile.remove(widgetIdRef.current);
         } catch {
           // widget already gone
         }
@@ -117,7 +125,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
       }
       widgetRef.current.innerHTML = "";
       try {
-        widgetIdRef.current = window.turnstile.render(widgetRef.current, {
+        widgetIdRef.current = turnstile.render(widgetRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
           theme: "dark",
           callback: verify,
@@ -126,7 +134,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
           "expired-callback": () => {
             if (stale()) return;
             try {
-              window.turnstile?.reset(widgetIdRef.current);
+              turnstileApi()?.reset(widgetIdRef.current);
             } catch {
               fail();
             }
@@ -143,7 +151,7 @@ export function SecurityGate({ children }: { children: ReactNode }) {
     // retry instead of spinning forever.
     timeout = setTimeout(fail, SCRIPT_TIMEOUT_MS);
 
-    if (window.turnstile) {
+    if (turnstileApi()) {
       renderWidget();
     } else {
       window.onQimisyuTurnstile = renderWidget;

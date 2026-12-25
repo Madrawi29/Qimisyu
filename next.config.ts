@@ -6,7 +6,11 @@ import type { NextConfig } from "next";
  * CSP decision (enforced, deliberately permissive where the app needs it):
  * - script-src: Next.js hydration needs 'unsafe-inline' without a nonce
  *   setup; Cloudflare Turnstile loads from challenges.cloudflare.com.
- * - frame-src: the Turnstile widget iframe (challenges.cloudflare.com).
+ * - frame-src: the Turnstile widget iframe (challenges.cloudflare.com)
+ *   plus Privy auth + WalletConnect verify iframes (docs.privy.io CSP
+ *   guidance), needed only when NEXT_PUBLIC_PRIVY_APP_ID is set.
+ * - connect-src additionally lists wss: WalletConnect/Coinbase relays;
+ *   https: already covers auth.privy.io and Privy RPC hosts.
  * - connect-src https: — the QMS RPC, QMSScan API and arbitrary https
  *   metadata endpoints for user-launched collections. Pinning this to
  *   today's hosts would break custom RPC env overrides and collection
@@ -25,8 +29,9 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https:",
-  "frame-src https://challenges.cloudflare.com",
+  "connect-src 'self' https: wss://relay.walletconnect.com wss://relay.walletconnect.org wss://www.walletlink.org",
+  "frame-src https://challenges.cloudflare.com https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org",
+  "child-src https://auth.privy.io https://verify.walletconnect.com https://verify.walletconnect.org",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -50,6 +55,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Privy dashboard wants PNG URLs for the login logo and Home icon;
+  // both are rendered by app/api/privy-*/route.tsx (no binary in repo).
+  async rewrites() {
+    return [
+      { source: "/privy-logo.png", destination: "/api/privy-logo" },
+      { source: "/privy-icon.png", destination: "/api/privy-icon" },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

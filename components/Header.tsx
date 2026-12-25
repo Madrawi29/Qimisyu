@@ -42,6 +42,7 @@ export function Header() {
     error,
     clearError,
     hasWallet,
+    privyEnabled,
   } = useWallet();
 
   return (
@@ -103,7 +104,7 @@ export function Header() {
               disabled={connecting}
               title={hasWallet ? undefined : "No wallet detected in this browser"}
             >
-              {connecting ? "Connecting…" : hasWallet ? "Connect Wallet" : "Install Wallet"}
+              {connecting ? "Connecting…" : privyEnabled ? "Log in" : hasWallet ? "Connect Wallet" : "Install Wallet"}
             </button>
           )}
         </div>

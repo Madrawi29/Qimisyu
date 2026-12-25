@@ -15,6 +15,19 @@ export const QMS_EXPLORER_URL = "https://testnet.qmsscan.io";
 export const QMS_FAUCET_URL = "https://faucet.testnet.qms.finance";
 export const QWAP_APP_URL = "https://testnet.qwap.xyz/";
 
+/**
+ * Privy App ID (public identifier, safe in the frontend — the Privy app
+ * secret must NEVER be added here or anywhere client-side). Mad's app
+ * is the default, same pattern as the contract addresses below, so no
+ * Vercel env is needed; NEXT_PUBLIC_PRIVY_APP_ID still overrides it.
+ * Dashboard setup Mad still owns: enable Email/Google/Wallet login,
+ * embedded Ethereum wallets, and allowed origins
+ * https://qimisyu.vercel.app + http://localhost:3000 (see PUBLISHING.md).
+ */
+export const PRIVY_APP_ID =
+  process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() || "cmy2xnaqo00ub0glbiw9bwuu5";
+export const PRIVY_ENABLED = Boolean(PRIVY_APP_ID);
+
 export const qmsTestnet = defineChain({
   id: QMS_CHAIN_ID,
   name: "QMS Testnet",
