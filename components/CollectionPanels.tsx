@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { Address } from "viem";
 import { relativeTime } from "@/components/ActivityFeed";
 import { NftArt } from "@/components/NftArt";
+import type { CollectionItem } from "@/components/NftCard";
 import { UserBadge } from "@/components/UserBadge";
 import type { ActivityItem } from "@/lib/activity";
 import {
@@ -16,29 +18,52 @@ import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
 import { formatQms, summarize, type CollectionStats } from "@/lib/marketStats";
 import { useProfiles } from "@/lib/profiles";
 
-export function nftFor(tokenId: number): DemoNft {
-  return (
-    DEMO_NFTS.find((n) => n.tokenId === tokenId) ?? {
-      tokenId,
-      name: `Qimisyu Genesis #${tokenId}`,
-      priceQms: null,
-      rarityRank: 0,
-      rarityScore: 0,
-      owner: "—",
-      hue: (tokenId * 47) % 360,
-      traits: [],
-    }
-  );
+/**
+ * Legacy Genesis item lookup (profile pages): demo traits only for the
+ * known #1–12, generative art beyond that, never an invented rank.
+ * With a collection name, returns a plain generic item instead.
+ */
+export function nftFor(tokenId: number, collectionName?: string): DemoNft {
+  if (!collectionName) {
+    const known = DEMO_NFTS.find((n) => n.tokenId === tokenId);
+    if (known) return known;
+  }
+  return {
+    tokenId,
+    name: `${collectionName ?? "Qimisyu Genesis"} #${tokenId}`,
+    priceQms: null,
+    rarityRank: 0,
+    rarityScore: 0,
+    owner: "—",
+    hue: (tokenId * 47) % 360,
+    traits: [],
+  };
 }
 
-function ItemCell({ tokenId }: { tokenId: number }) {
+/** Default item resolver: Genesis naming/art when no resolver is given. */
+function defaultItemFor(tokenId: number): CollectionItem {
   const nft = nftFor(tokenId);
+  return {
+    tokenId,
+    name: nft.name,
+    hue: nft.hue,
+    traits: nft.traits,
+  };
+}
+
+function ItemCell({ item }: { item: CollectionItem }) {
   return (
     <span className="activity-item">
       <span className="activity-thumb">
-        <NftArt tokenId={tokenId} hue={nft.hue} size="36px" />
+        <NftArt
+          tokenId={item.tokenId}
+          hue={item.hue}
+          size="36px"
+          imageUrl={item.imageUrl}
+          label={item.name}
+        />
       </span>
-      {nft.name}
+      {item.name}
     </span>
   );
 }
@@ -48,18 +73,23 @@ function ItemCell({ tokenId }: { tokenId: number }) {
 export function OffersPanel({
   stats,
   activity,
-  qmsPriceUsdc,
+  collection,
+  itemFor,
   loading,
   error,
   onSelect,
 }: {
   stats?: CollectionStats;
   activity?: ActivityItem[];
+  /** Restrict offer timestamps to this collection. */
+  collection?: Address;
+  itemFor?: (tokenId: number) => CollectionItem;
   qmsPriceUsdc?: number;
   loading: boolean;
   error: boolean;
-  onSelect: (nft: DemoNft) => void;
+  onSelect: (item: CollectionItem) => void;
 }) {
+  const resolveItem = itemFor ?? defaultItemFor;
   const offers = useMemo(() => {
     const rows: { tokenId: number; buyer: string; amount: bigint; madeAt?: Date }[] = [];
     for (const token of stats?.byToken.values() ?? []) {
@@ -67,6 +97,7 @@ export function OffersPanel({
         const made = (activity ?? []).find(
           (i) =>
             i.type === "offer" &&
+            (!collection || i.collection.toLowerCase() === collection.toLowerCase()) &&
             i.tokenId === token.tokenId &&
             i.from?.toLowerCase() === offer.buyer.toLowerCase(),
         );
@@ -79,7 +110,7 @@ export function OffersPanel({
       }
     }
     return rows.sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
-  }, [stats, activity]);
+  }, [stats, activity, collection]);
 
   useProfiles(offers.map((o) => o.buyer));
 
@@ -105,10 +136,10 @@ export function OffersPanel({
         <div key={`${offer.tokenId}-${offer.buyer}`} className="data-row offers-row">
           <button
             className="offers-item-button"
-            onClick={() => onSelect(nftFor(offer.tokenId))}
+            onClick={() => onSelect(resolveItem(offer.tokenId))}
             title="Open item to accept this offer"
           >
-            <ItemCell tokenId={offer.tokenId} />
+            <ItemCell item={resolveItem(offer.tokenId)} />
           </button>
           <span>
             <strong>{formatQms(offer.amount)} QMS</strong>
@@ -129,17 +160,19 @@ export function HoldersPanel({
   holders,
   totalMinted,
   floorWei,
-  qmsPriceUsdc,
+  itemFor,
   loading,
   error,
 }: {
   holders: Holder[];
   totalMinted?: number;
   floorWei?: bigint;
+  itemFor?: (tokenId: number) => CollectionItem;
   qmsPriceUsdc?: number;
   loading: boolean;
   error: boolean;
 }) {
+  const resolveItem = itemFor ?? defaultItemFor;
   useProfiles(holders.map((h) => h.address));
 
   if (loading) return <p className="muted">Loading holders…</p>;
@@ -175,11 +208,20 @@ export function HoldersPanel({
                   : "—"}
               </span>
               <span className="holder-items">
-                {holder.tokenIds.slice(0, 5).map((id) => (
-                  <span key={id} className="activity-thumb" title={`#${id}`}>
-                    <NftArt tokenId={id} hue={nftFor(id).hue} size="30px" />
-                  </span>
-                ))}
+                {holder.tokenIds.slice(0, 5).map((id) => {
+                  const item = resolveItem(id);
+                  return (
+                    <span key={id} className="activity-thumb" title={item.name}>
+                      <NftArt
+                        tokenId={id}
+                        hue={item.hue}
+                        size="30px"
+                        imageUrl={item.imageUrl}
+                        label={item.name}
+                      />
+                    </span>
+                  );
+                })}
                 {holder.tokenIds.length > 5 && (
                   <span>+{holder.tokenIds.length - 5}</span>
                 )}
@@ -204,13 +246,19 @@ export function HoldersPanel({
 /* ---------------- Traits ---------------- */
 
 export function TraitsPanel({
+  items,
   stats,
-  qmsPriceUsdc,
   loading,
   error,
   selectedTrait,
   onPick,
 }: {
+  /**
+   * Items whose traits are known: real metadata items for collections
+   * with a baseURI, the known Genesis #1–12 otherwise. Counts cover
+   * exactly these items — nothing is invented for unloaded tokens.
+   */
+  items: CollectionItem[];
   stats?: CollectionStats;
   qmsPriceUsdc?: number;
   loading: boolean;
@@ -220,12 +268,12 @@ export function TraitsPanel({
 }) {
   const groups = useMemo(() => {
     const byType = new Map<string, Map<string, number[]>>();
-    for (const nft of DEMO_NFTS) {
-      for (const trait of nft.traits) {
+    for (const item of items) {
+      for (const trait of item.traits) {
         let values = byType.get(trait.type);
         if (!values) byType.set(trait.type, (values = new Map()));
         const ids = values.get(trait.value) ?? [];
-        ids.push(nft.tokenId);
+        ids.push(item.tokenId);
         values.set(trait.value, ids);
       }
     }
@@ -235,7 +283,11 @@ export function TraitsPanel({
         .map(([value, tokenIds]) => ({ value, tokenIds }))
         .sort((a, b) => b.tokenIds.length - a.tokenIds.length),
     }));
-  }, []);
+  }, [items]);
+
+  if (groups.length === 0) {
+    return <p className="muted">No traits yet.</p>;
+  }
 
   return (
     <>
@@ -334,19 +386,21 @@ function Sparkline({ points, unit }: { points: SeriesPoint[]; unit: string }) {
 
 export function AnalyticsPanel({
   activity,
-  qmsPriceUsdc,
+  collection,
   loading,
   error,
 }: {
   activity?: ActivityItem[];
+  /** Restrict volume/sales/floor replay to this collection. */
+  collection?: Address;
   qmsPriceUsdc?: number;
   loading: boolean;
   error: boolean;
 }) {
   const [range, setRange] = useState<RangeKey>("7d");
   const data = useMemo(
-    () => (activity ? analyticsFor(activity, range) : undefined),
-    [activity, range],
+    () => (activity ? analyticsFor(activity, range, Date.now(), collection) : undefined),
+    [activity, range, collection],
   );
 
   if (loading) return <p className="muted">Loading…</p>;

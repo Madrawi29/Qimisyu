@@ -16,24 +16,49 @@ const NAV = [
   { href: "/profile", label: "Profile", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c1-3 4-5 7-5s6 2 7 5" },
 ];
 
+/** Nested pages light up their parent section. */
+function isActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  if (href === "/") return pathname === "/";
+  if (href === "/marketplace") {
+    return pathname === href || pathname.startsWith("/collection/");
+  }
+  if (href === "/profile") {
+    return pathname === href || pathname.startsWith("/user/");
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function Header() {
   const pathname = usePathname();
-  const { address, onQms, connecting, connect, switchToQms, balances } = useWallet();
+  const {
+    address,
+    onQms,
+    connecting,
+    connect,
+    disconnect,
+    switchToQms,
+    balances,
+    error,
+    clearError,
+    hasWallet,
+  } = useWallet();
 
   return (
     <>
       <header className="header">
-        <Link href="/" className="brand">
+        <Link href="/" className="brand" aria-label="QIMISYU home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="" className="brand-logo" width={38} height={38} />
           QIMISYU
         </Link>
-        <nav className="nav">
+        <nav className="nav" aria-label="Primary">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={pathname === item.href ? "nav-link active" : "nav-link"}
+              className={isActive(pathname, item.href) ? "nav-link active" : "nav-link"}
+              aria-current={isActive(pathname, item.href) ? "page" : undefined}
             >
               {item.label}
             </Link>
@@ -41,34 +66,63 @@ export function Header() {
         </nav>
         <div className="header-actions">
           <a className="btn btn-ghost faucet-btn" href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">
-            <span className="faucet-full">Get Test QMS</span>
-            <span className="faucet-short">Faucet</span>
+            Get Test QMS
           </a>
+          {/* Bell carries its own aria-label incl. unread count. */}
           <NotificationBell />
           {address ? (
-            onQms ? (
-              <Link href="/profile" className="wallet-chip" aria-label="Your profile">
-                <UserBadge address={address} size={22} link={false} youLabel={false} fallbackLabel="Profile" />
-                {balances && <span className="wallet-balance">{Number(balances.qms).toFixed(3)} QMS</span>}
-              </Link>
-            ) : (
-              <button className="btn btn-warn" onClick={() => void switchToQms()}>
-                Switch to QMS Testnet
+            <>
+              {onQms ? (
+                <Link href="/profile" className="wallet-chip" aria-label="Your profile">
+                  <UserBadge address={address} size={22} link={false} youLabel={false} fallbackLabel="Profile" />
+                  {balances && <span className="wallet-balance">{Number(balances.qms).toFixed(3)} QMS</span>}
+                </Link>
+              ) : (
+                <button type="button" className="btn btn-warn" onClick={() => void switchToQms()}>
+                  Switch to QMS Testnet
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={disconnect}
+                aria-label="Disconnect wallet"
+                title="Disconnect wallet"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 3v8" />
+                  <path d="M6.3 6.5a8 8 0 1 0 11.4 0" />
+                </svg>
               </button>
-            )
+            </>
           ) : (
-            <button className="btn btn-primary" onClick={() => void connect()} disabled={connecting}>
-              {connecting ? "Connecting…" : "Connect Wallet"}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void connect()}
+              disabled={connecting}
+              title={hasWallet ? undefined : "No wallet detected in this browser"}
+            >
+              {connecting ? "Connecting…" : hasWallet ? "Connect Wallet" : "Install Wallet"}
             </button>
           )}
         </div>
       </header>
+      {error && (
+        <div className="header-error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="header-error-close" onClick={clearError} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
       <nav className="bottom-nav" aria-label="Primary">
         {NAV.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className={pathname === item.href ? "bottom-nav-link active" : "bottom-nav-link"}
+            className={isActive(pathname, item.href) ? "bottom-nav-link active" : "bottom-nav-link"}
+            aria-current={isActive(pathname, item.href) ? "page" : undefined}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={item.icon} />

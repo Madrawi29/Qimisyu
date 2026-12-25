@@ -1,21 +1,26 @@
 "use client";
 
+/**
+ * Own profile: username/avatar editing (on-chain QimisyuProfiles),
+ * balances, and cross-collection items/listings/offers/created
+ * collections from components/PublicProfile.tsx shared hooks.
+ * No wallet address is rendered; unnamed users are "Collector".
+ */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { nftFor } from "@/components/CollectionPanels";
-import { ItemModal } from "@/components/ItemModal";
-import { NftCard } from "@/components/NftCard";
+import {
+  CreatedCollections,
+  ListedOffersSection,
+  OwnedItemsSection,
+  useLiveMarketStats,
+  useOwnedCollections,
+  userMarketEntries,
+} from "@/components/PublicProfile";
 import { TxLinks, type TxEntry } from "@/components/TxLinks";
 import { UserAvatar } from "@/components/UserBadge";
-import { qimisyuCollectionAbi, qimisyuProfilesAbi } from "@/lib/abis";
-import {
-  NFT_CONTRACTS_DEPLOYED,
-  QIMISYU_CONTRACTS,
-  QMS_FAUCET_URL,
-  publicClient,
-} from "@/lib/config";
-import { DEMO_NFTS, type DemoNft } from "@/lib/demo";
-import { collectionStats } from "@/lib/marketStats";
+import { qimisyuProfilesAbi } from "@/lib/abis";
+import { QIMISYU_CONTRACTS, QMS_FAUCET_URL, publicClient } from "@/lib/config";
+import { friendlyError } from "@/lib/errors";
 import {
   AVATAR_PRESETS,
   parseAvatar,
@@ -27,8 +32,6 @@ import {
   validateAvatarUrl,
   validateUsername,
 } from "@/lib/profiles";
-import { getQmsPriceUsdc } from "@/lib/qwap";
-import { useMarketStats } from "@/lib/useMarketStats";
 import { useWallet, writeWithGasBuffer } from "@/lib/wallet";
 
 type AvatarMode = "preset" | "url" | "none";
@@ -57,10 +60,12 @@ export default function ProfilePage() {
     error,
   } = useWallet();
   const profile = useProfile(address);
-  const { stats } = useMarketStats();
-  const [qmsPrice, setQmsPrice] = useState<number | undefined>();
-  const [ownedIds, setOwnedIds] = useState<number[] | undefined>();
-  const [selected, setSelected] = useState<DemoNft | null>(null);
+  const owned = useOwnedCollections(address);
+  const statsState = useLiveMarketStats();
+  const { listings, offers } = useMemo(
+    () => userMarketEntries(statsState.stats, owned.collections, address),
+    [statsState.stats, owned.collections, address],
+  );
 
   // Edit-form state, initialised once per wallet from the on-chain profile.
   const [nameInput, setNameInput] = useState("");
@@ -72,9 +77,14 @@ export default function ProfilePage() {
   const [txs, setTxs] = useState<TxEntry[]>([]);
   const formInitFor = useRef<string | undefined>(undefined);
 
+  // Reset the edit form when the wallet changes.
   useEffect(() => {
-    getQmsPriceUsdc().then(setQmsPrice).catch(() => undefined);
-  }, []);
+    formInitFor.current = undefined;
+    setNameInput("");
+    setAvatarUrl("");
+    setSave({ kind: "idle" });
+    setTxs([]);
+  }, [address]);
 
   useEffect(() => {
     if (!address || !profile || formInitFor.current === address.toLowerCase()) return;
@@ -124,64 +134,6 @@ export default function ProfilePage() {
     };
   }, [address, nameInput, nameError, profile?.name]);
 
-  useEffect(() => {
-    const collection = QIMISYU_CONTRACTS.genesisCollection;
-    if (!address || !collection) {
-      setOwnedIds(undefined);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const count = await publicClient.readContract({
-          address: collection,
-          abi: qimisyuCollectionAbi,
-          functionName: "balanceOf",
-          args: [address],
-        });
-        const indexes = Array.from({ length: Math.min(Number(count), 100) }, (_, i) => i);
-        const ids = await Promise.all(
-          indexes.map((i) =>
-            publicClient.readContract({
-              address: collection,
-              abi: qimisyuCollectionAbi,
-              functionName: "tokenOfOwnerByIndex",
-              args: [address, BigInt(i)],
-            }),
-          ),
-        );
-        if (!cancelled) setOwnedIds(ids.map(Number));
-      } catch {
-        if (!cancelled) setOwnedIds(undefined);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [address]);
-
-  const genesisStats = collectionStats(stats, QIMISYU_CONTRACTS.genesisCollection);
-  const myListedIds = useMemo(() => {
-    if (!address || !genesisStats) return undefined;
-    return [...genesisStats.byToken.values()]
-      .filter(
-        (t) =>
-          t.listingPrice !== undefined &&
-          t.seller?.toLowerCase() === address.toLowerCase(),
-      )
-      .map((t) => Number(t.tokenId));
-  }, [address, genesisStats]);
-  const myOfferCount = useMemo(() => {
-    if (!address || !genesisStats) return undefined;
-    let count = 0;
-    for (const token of genesisStats.byToken.values()) {
-      count += token.offers.filter(
-        (o) => o.buyer.toLowerCase() === address.toLowerCase(),
-      ).length;
-    }
-    return count;
-  }, [address, genesisStats]);
-
   if (!address) {
     return (
       <section className="hero">
@@ -195,7 +147,11 @@ export default function ProfilePage() {
             Get Test QMS
           </a>
         </div>
-        {error && <p className="notice notice-error" style={{ marginTop: 16 }}>{error}</p>}
+        {error && (
+          <p className="notice notice-error" style={{ marginTop: 16 }}>
+            {error}
+          </p>
+        )}
       </section>
     );
   }
@@ -233,36 +189,49 @@ export default function ProfilePage() {
       } as never);
       setSave({ kind: "pending", hash });
       setTxs((prev) => [{ label: "Save profile", hash }, ...prev]);
-      await publicClient.waitForTransactionReceipt({ hash });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status === "reverted") {
+        throw new Error("The transaction was reverted on-chain.");
+      }
       // Refresh the shared profile cache so Header, Activity, Holders and
       // every other badge show the new name/avatar right away.
       setCachedProfile(address, { name: nameInput, avatar: avatarValue });
       await refreshProfile(address).catch(() => undefined);
       setSave({ kind: "done", hash });
     } catch (err) {
-      const raw = err instanceof Error ? err.message : "Transaction failed.";
-      const message = /name taken/i.test(raw)
-        ? `“${nameInput}” was just claimed by someone else. Pick another name.`
-        : /user rejected|denied/i.test(raw)
-          ? "Transaction rejected in your wallet — profile not saved."
-          : raw;
-      setSave({ kind: "error", message });
-      if (/name taken/i.test(raw)) setNameStatus({ kind: "taken" });
+      const raw = err instanceof Error ? err.message : "";
+      if (/name taken/i.test(raw)) {
+        setSave({
+          kind: "error",
+          message: `“${nameInput}” was just claimed by someone else. Pick another name.`,
+        });
+        setNameStatus({ kind: "taken" });
+      } else {
+        setSave({
+          kind: "error",
+          message: friendlyError(err, "Profile could not be saved. Please try again."),
+        });
+      }
     }
   }
 
-  const ownedDemo = DEMO_NFTS.slice(0, 3);
   const displayName = profile?.name ?? "";
 
   return (
     <>
       <section className="profile-head">
-        <UserAvatar avatar={profile?.avatar} seed={displayName || address} size={96} />
+        <UserAvatar
+          avatar={profile?.avatar}
+          seed={displayName || "Collector"}
+          size={96}
+        />
         <div className="profile-head-text">
           <h1>{displayName || "Set your name"}</h1>
           {displayName ? (
             <p style={{ margin: 0 }}>
-              <Link href={`/user/${encodeURIComponent(displayName)}`}>View public profile</Link>
+              <Link href={`/user/${encodeURIComponent(displayName)}`}>
+                View public profile
+              </Link>
             </p>
           ) : (
             <p className="muted" style={{ margin: 0 }}>
@@ -343,21 +312,23 @@ export default function ProfilePage() {
             </div>
 
             {avatarMode === "preset" && (
-              <>
-                <div className="preset-grid" style={{ marginTop: 12 }}>
-                  {AVATAR_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      className={`preset-option${presetId === preset.id ? " preset-option-selected" : ""}`}
-                      onClick={() => setPresetId(preset.id)}
-                      aria-pressed={presetId === preset.id}
-                    >
-                      <UserAvatar avatar={presetAvatarValue(preset.id)} seed={preset.id} size={48} />
-                      {preset.label.replace("Origami ", "")}
-                    </button>
-                  ))}
-                </div>
-              </>
+              <div className="preset-grid" style={{ marginTop: 12 }}>
+                {AVATAR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    className={`preset-option${presetId === preset.id ? " preset-option-selected" : ""}`}
+                    onClick={() => setPresetId(preset.id)}
+                    aria-pressed={presetId === preset.id}
+                  >
+                    <UserAvatar
+                      avatar={presetAvatarValue(preset.id)}
+                      seed={preset.id}
+                      size={48}
+                    />
+                    {preset.label.replace("Origami ", "")}
+                  </button>
+                ))}
+              </div>
             )}
 
             {avatarMode === "url" && (
@@ -370,15 +341,15 @@ export default function ProfilePage() {
                   autoComplete="off"
                   aria-invalid={Boolean(avatarError && avatarUrl)}
                 />
-                {avatarError && avatarUrl && <span className="field-error">{avatarError}</span>}
-                <span className="field-hint">Photo link only — file upload is not supported.</span>
+                {avatarError && avatarUrl && (
+                  <span className="field-error">{avatarError}</span>
+                )}
               </label>
             )}
-
           </div>
 
           <div className="profile-preview" aria-label="Profile preview">
-            <UserAvatar avatar={avatarValue} seed={nameInput || address} size={64} />
+            <UserAvatar avatar={avatarValue} seed={nameInput || "Collector"} size={64} />
             <div>
               <div className="preview-name">{nameInput || "Your name"}</div>
             </div>
@@ -424,7 +395,9 @@ export default function ProfilePage() {
               </p>
             )}
             {save.kind === "error" && (
-              <p className="notice notice-error" style={{ marginTop: 14 }}>{save.message}</p>
+              <p className="notice notice-error" style={{ marginTop: 14 }}>
+                {save.message}
+              </p>
             )}
             <TxLinks txs={txs} />
           </div>
@@ -445,8 +418,10 @@ export default function ProfilePage() {
           <div className="value">{balances ? Number(balances.usdt).toFixed(4) : "…"}</div>
         </div>
         <div className="stat">
-          <div className="label">Genesis NFTs</div>
-          <div className="value">{ownedIds !== undefined ? ownedIds.length : NFT_CONTRACTS_DEPLOYED ? "…" : ownedDemo.length}</div>
+          <div className="label">Items</div>
+          <div className="value">
+            {owned.loading ? "…" : owned.error ? "—" : owned.total}
+          </div>
           <div style={{ marginTop: 10 }}>
             <button className="btn btn-ghost" onClick={() => void refreshBalances()}>
               Refresh
@@ -455,56 +430,9 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="section">
-        <h2>Owned</h2>
-        {NFT_CONTRACTS_DEPLOYED && ownedIds !== undefined && ownedIds.length === 0 && (
-          <p className="muted">No Genesis NFTs yet.</p>
-        )}
-        <div className="grid">
-          {(NFT_CONTRACTS_DEPLOYED
-            ? (ownedIds ?? []).map(nftFor)
-            : ownedDemo
-          ).map((nft) => (
-            <NftCard
-              key={nft.tokenId}
-              nft={nft}
-              qmsPriceUsdc={qmsPrice}
-              demo={!NFT_CONTRACTS_DEPLOYED}
-              onSelect={setSelected}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="section">
-        <h2>Listed &amp; offers</h2>
-        <p>
-          {myListedIds === undefined || myOfferCount === undefined
-            ? "Loading…"
-            : `${myListedIds.length} listing${myListedIds.length === 1 ? "" : "s"} · ${myOfferCount} offer${myOfferCount === 1 ? "" : "s"}`}
-        </p>
-        <div className="grid">
-          {(myListedIds ?? []).map(nftFor).map((nft) => (
-            <NftCard
-              key={nft.tokenId}
-              nft={nft}
-              qmsPriceUsdc={qmsPrice}
-              demo={false}
-              liveListingPrice={genesisStats?.byToken.get(String(nft.tokenId))?.listingPrice}
-              liveBestOffer={genesisStats?.byToken.get(String(nft.tokenId))?.bestOffer}
-              statsLoaded={Boolean(genesisStats)}
-              onSelect={setSelected}
-            />
-          ))}
-        </div>
-        <p>
-          <a href={QMS_FAUCET_URL} target="_blank" rel="noreferrer">Get Test QMS</a>
-        </p>
-      </section>
-
-      {selected && (
-        <ItemModal nft={selected} qmsPriceUsdc={qmsPrice} onClose={() => setSelected(null)} />
-      )}
+      <OwnedItemsSection owned={owned} statsState={statsState} />
+      <ListedOffersSection listings={listings} offers={offers} statsState={statsState} />
+      <CreatedCollections collections={owned.collections} address={address} manage />
     </>
   );
 }

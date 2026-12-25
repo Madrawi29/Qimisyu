@@ -1,14 +1,26 @@
 "use client";
 
 import { TxLinks, type TxEntry } from "@/components/TxLinks";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatUnits } from "viem";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatUnits, parseUnits } from "viem";
 import { erc20Abi, qwapRouterAbi } from "@/lib/abis";
 import { QWAP, SWAP_TOKENS, publicClient, type SwapTokenSymbol } from "@/lib/config";
-import { applySlippage, getQuote, swapPath, type Quote } from "@/lib/qwap";
+import { friendlyError } from "@/lib/errors";
+import {
+  AMOUNT_PATTERN,
+  MAX_SLIPPAGE_PCT,
+  applySlippage,
+  getQuote,
+  isValidSlippage,
+  parseAmount,
+  swapPath,
+  type Quote,
+} from "@/lib/qwap";
 import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
 
 const SYMBOLS: SwapTokenSymbol[] = ["QMS", "USDC", "USDT"];
+/** Native QMS kept back on Max so the swap itself can still pay gas. */
+const GAS_RESERVE_QMS = "0.01";
 
 export default function SwapPage() {
   const { address, onQms, balances, walletClient, connect, switchToQms, refreshBalances } =
@@ -23,22 +35,51 @@ export default function SwapPage() {
   const [txs, setTxs] = useState<TxEntry[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const quoteSeqRef = useRef(0);
+
+  const fromToken = SWAP_TOKENS[from];
+
+  /** Parsed amount in base units, or the validation message to show. */
+  const amountCheck = useMemo((): { value?: bigint; message?: string } => {
+    if (amountIn.trim() === "") return { message: "Enter an amount." };
+    try {
+      return { value: parseAmount(amountIn, fromToken.decimals) };
+    } catch (err) {
+      return { message: err instanceof Error ? err.message : "Enter a valid amount." };
+    }
+  }, [amountIn, fromToken.decimals]);
+
+  const slippagePct = Number(slippage);
+  const slippageValid = slippage.trim() !== "" && isValidSlippage(slippagePct);
+  const slippageMessage = slippageValid
+    ? undefined
+    : `Slippage must be between 0% and ${MAX_SLIPPAGE_PCT}%.`;
 
   const refreshQuote = useCallback(async () => {
-    if (!amountIn || Number(amountIn) <= 0 || from === to) {
+    const seq = ++quoteSeqRef.current;
+    if (amountCheck.value === undefined || from === to) {
       setQuote(undefined);
+      setQuoteError(undefined);
       return;
     }
     try {
-      setQuote(await getQuote(from, to, amountIn));
+      const next = await getQuote(from, to, amountIn);
+      // Race guard: a slower earlier request must not overwrite the
+      // quote for the amount/pair currently on screen.
+      if (seq !== quoteSeqRef.current) return;
+      setQuote(next);
       setQuoteError(undefined);
     } catch {
+      if (seq !== quoteSeqRef.current) return;
       setQuote(undefined);
       setQuoteError("No quote for this pair or amount right now.");
     }
-  }, [from, to, amountIn]);
+  }, [from, to, amountIn, amountCheck.value]);
 
   useEffect(() => {
+    // Drop the stale quote the moment inputs change so Swap can never
+    // execute against numbers for a different amount.
+    setQuote(undefined);
     const timer = setTimeout(() => void refreshQuote(), 350);
     return () => clearTimeout(timer);
   }, [refreshQuote]);
@@ -48,24 +89,72 @@ export default function SwapPage() {
     return from === "QMS" ? balances.qms : from === "USDC" ? balances.usdc : balances.usdt;
   }, [balances, from]);
 
+  const insufficient = useMemo(() => {
+    if (balanceOf === undefined || amountCheck.value === undefined) return false;
+    try {
+      return amountCheck.value > parseUnits(balanceOf, fromToken.decimals);
+    } catch {
+      return false;
+    }
+  }, [balanceOf, amountCheck.value, fromToken.decimals]);
+
+  function setMax() {
+    if (balanceOf === undefined) return;
+    try {
+      let max = parseUnits(balanceOf, fromToken.decimals);
+      if (from === "QMS") max -= parseUnits(GAS_RESERVE_QMS, fromToken.decimals);
+      if (max <= 0n) {
+        setError(
+          from === "QMS"
+            ? `Balance too low — Max keeps ${GAS_RESERVE_QMS} QMS for gas.`
+            : `No ${from} balance to swap.`,
+        );
+        return;
+      }
+      setError(undefined);
+      setAmountIn(formatUnits(max, fromToken.decimals));
+    } catch {
+      setError("Balance unavailable right now. Please try again.");
+    }
+  }
+
   function flip() {
     setFrom(to);
     setTo(from);
-    setAmountIn(quote ? Number(quote.amountOutFormatted).toFixed(6) : amountIn);
+    if (quote) {
+      const flipped = Number(quote.amountOutFormatted);
+      if (Number.isFinite(flipped) && flipped > 0) {
+        const text = flipped
+          .toFixed(Math.min(SWAP_TOKENS[to].decimals, 8))
+          .replace(/\.?0+$/, "");
+        if (text !== "" && text !== "0") setAmountIn(text);
+      }
+    }
   }
 
   async function executeSwap() {
     if (!walletClient || !address || !quote) return;
+    if (amountCheck.value === undefined) {
+      setError(amountCheck.message ?? "Enter a valid amount.");
+      return;
+    }
+    if (!slippageValid) {
+      setError(slippageMessage);
+      return;
+    }
+    if (insufficient) {
+      setError(`Insufficient ${from} balance.`);
+      return;
+    }
     setBusy(true);
     setError(undefined);
     setStatus(undefined);
     try {
       // Fresh quote right before sending; QMS blocks are ~10s and prices move.
       const fresh = await getQuote(from, to, amountIn);
-      const amountOutMin = applySlippage(fresh.amountOut, Number(slippage) || 0);
+      const amountOutMin = applySlippage(fresh.amountOut, slippagePct);
       const path = swapPath(from, to);
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 20 * 60);
-      const fromToken = SWAP_TOKENS[from];
 
       if (from !== "QMS" && fromToken.address) {
         const allowance = await publicClient.readContract({
@@ -76,6 +165,7 @@ export default function SwapPage() {
         });
         if (allowance < fresh.amountIn) {
           setStatus(`Approving ${from}…`);
+          // Approve exactly the swap amount, never an unlimited allowance.
           const approveHash = await writeWithGasBuffer(walletClient, {
             address: fromToken.address,
             abi: erc20Abi as never,
@@ -83,7 +173,12 @@ export default function SwapPage() {
             args: [QWAP.router, fresh.amountIn],
           } as never);
           setTxs((prev) => [...prev, { label: `Approve ${from}`, hash: approveHash }]);
-          await publicClient.waitForTransactionReceipt({ hash: approveHash });
+          const approveReceipt = await publicClient.waitForTransactionReceipt({
+            hash: approveHash,
+          });
+          if (approveReceipt.status !== "success") {
+            throw new Error("Approval failed on-chain. Please try again.");
+          }
         }
       }
 
@@ -117,25 +212,24 @@ export default function SwapPage() {
       setTxs((prev) => [...prev, { label: "Swap transaction", hash }]);
       setStatus("Swap submitted — waiting for confirmation…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") {
+        throw new Error("Swap failed on-chain. Please try again.");
+      }
       setStatus("Swap confirmed. Waiting for finality…");
       const finalized = await waitForFinalized(receipt.blockNumber);
-      setStatus(
-        finalized
-          ? "Swap finalized ✓"
-          : "Swap confirmed.",
-      );
+      setStatus(finalized ? "Swap finalized ✓" : "Swap confirmed.");
       await refreshBalances();
       await refreshQuote();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Swap failed.");
+      setError(friendlyError(err, "Swap failed. Please try again."));
       setStatus(undefined);
     } finally {
       setBusy(false);
     }
   }
 
-  const insufficient =
-    balanceOf !== undefined && amountIn !== "" && Number(amountIn) > Number(balanceOf);
+  const swapDisabled =
+    busy || !quote || insufficient || amountCheck.value === undefined || !slippageValid;
 
   return (
     <div className="swap-wrap">
@@ -144,15 +238,27 @@ export default function SwapPage() {
       </section>
 
       <div className="swap-box">
-        <label className="swap-label" htmlFor="amount-in">
-          You pay {balanceOf !== undefined && `· balance ${Number(balanceOf).toFixed(6)} ${from}`}
-        </label>
+        <div className="swap-label-row">
+          <label className="swap-label" htmlFor="amount-in">
+            You pay {balanceOf !== undefined && `· balance ${Number(balanceOf).toFixed(6)} ${from}`}
+          </label>
+          {address && balanceOf !== undefined && (
+            <button type="button" className="swap-max" onClick={setMax}>
+              Max
+            </button>
+          )}
+        </div>
         <div className="swap-row">
           <input
             id="amount-in"
             inputMode="decimal"
+            autoComplete="off"
             value={amountIn}
-            onChange={(e) => setAmountIn(e.target.value)}
+            aria-invalid={amountCheck.message !== undefined}
+            onChange={(e) => {
+              // Plain decimals only: no sign, exponent or thousands separators.
+              if (AMOUNT_PATTERN.test(e.target.value)) setAmountIn(e.target.value);
+            }}
             placeholder="0.0"
           />
           <select
@@ -171,9 +277,14 @@ export default function SwapPage() {
             ))}
           </select>
         </div>
+        {amountCheck.message && amountIn.trim() !== "" && (
+          <p className="notice notice-error" role="alert" style={{ marginTop: 12 }}>
+            {amountCheck.message}
+          </p>
+        )}
 
         <div className="swap-flip">
-          <button className="btn btn-ghost" onClick={flip} aria-label="Flip tokens">
+          <button type="button" className="btn btn-ghost" onClick={flip} aria-label="Flip tokens">
             ⇅
           </button>
         </div>
@@ -208,20 +319,22 @@ export default function SwapPage() {
         <div className="swap-meta">
           <div className="row">
             <span>Rate</span>
-            <strong>
-              {quote ? `1 ${from} ≈ ${quote.rate.toFixed(6)} ${to}` : "—"}
-            </strong>
+            <strong>{quote ? `1 ${from} ≈ ${quote.rate.toFixed(6)} ${to}` : "—"}</strong>
           </div>
           <div className="row">
             <span>Price impact</span>
-            <strong>{quote ? `${quote.priceImpactPct.toFixed(2)}%` : "—"}</strong>
+            <strong>
+              {quote && quote.priceImpactPct !== null
+                ? `${quote.priceImpactPct.toFixed(2)}%`
+                : "—"}
+            </strong>
           </div>
           <div className="row">
             <span>Minimum received</span>
             <strong>
-              {quote
+              {quote && slippageValid
                 ? `${formatUnits(
-                    applySlippage(quote.amountOut, Number(slippage) || 0),
+                    applySlippage(quote.amountOut, slippagePct),
                     SWAP_TOKENS[to].decimals,
                   )} ${to}`
                 : "—"}
@@ -237,31 +350,37 @@ export default function SwapPage() {
               id="slippage"
               style={{ width: 90 }}
               inputMode="decimal"
+              autoComplete="off"
               value={slippage}
-              onChange={(e) => setSlippage(e.target.value)}
+              aria-invalid={!slippageValid}
+              onChange={(e) => {
+                if (AMOUNT_PATTERN.test(e.target.value)) setSlippage(e.target.value);
+              }}
             />
           </div>
         </div>
 
-        {quoteError && <p className="notice notice-error">{quoteError}</p>}
-        {insufficient && (
-          <p className="notice">
-            Insufficient {from} balance.
+        {slippageMessage && (
+          <p className="notice notice-error" role="alert">
+            {slippageMessage}
           </p>
         )}
+        {quoteError && <p className="notice notice-error">{quoteError}</p>}
+        {insufficient && <p className="notice">Insufficient {from} balance.</p>}
 
         {!address ? (
-          <button className="btn btn-primary full" onClick={() => void connect()}>
+          <button type="button" className="btn btn-primary full" onClick={() => void connect()}>
             Connect Wallet
           </button>
         ) : !onQms ? (
-          <button className="btn btn-warn full" onClick={() => void switchToQms()}>
+          <button type="button" className="btn btn-warn full" onClick={() => void switchToQms()}>
             Switch to QMS Testnet
           </button>
         ) : (
           <button
+            type="button"
             className="btn btn-primary full"
-            disabled={busy || !quote || insufficient}
+            disabled={swapDisabled}
             onClick={() => void executeSwap()}
           >
             {busy ? "Swapping…" : `Swap ${from} → ${to}`}
@@ -270,9 +389,12 @@ export default function SwapPage() {
 
         {status && <p className="notice notice-ok" style={{ marginTop: 14 }}>{status}</p>}
         <TxLinks txs={txs} />
-        {error && <p className="notice notice-error" style={{ marginTop: 14 }}>{error}</p>}
+        {error && (
+          <p className="notice notice-error" role="alert" style={{ marginTop: 14 }}>
+            {error}
+          </p>
+        )}
       </div>
-
     </div>
   );
 }

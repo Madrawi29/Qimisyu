@@ -5,17 +5,24 @@ import { QIMISYU_CONTRACTS, publicClient } from "./config";
 
 /**
  * OpenSea-style collection insights derived from live activity + chain
- * reads: volume, owners/holders, and analytics time series.
+ * reads: volume, owners/holders, analytics time series, trait rarity.
  *
- * Volume counts real sales only (Sold + OfferAccepted events).
- * Holders prefer exact ownerOf reads for every minted token; the
- * activity-derived fallback is only for very large supplies.
+ * Volume counts real sales only (Sold + OfferAccepted events) and can
+ * be restricted to one collection — a collection page must never show
+ * another collection's volume. Holders prefer exact ownerOf reads for
+ * every minted token; the activity-derived fallback is only for very
+ * large supplies. Every replay/dedupe key includes the collection
+ * address, so identical tokenIds across collections never collide.
  */
 
 export const SALE_TYPES = ["sale", "offer-accepted"] as const;
 
 export function isSale(item: ActivityItem): boolean {
   return item.type === "sale" || item.type === "offer-accepted";
+}
+
+function inCollection(item: ActivityItem, collection?: string): boolean {
+  return !collection || item.collection.toLowerCase() === collection.toLowerCase();
 }
 
 export interface VolumeStats {
@@ -27,7 +34,20 @@ export interface VolumeStats {
   totalSales: number;
 }
 
-export function volumeStats(items: ActivityItem[], now = Date.now()): VolumeStats {
+/**
+ * Sale volume, optionally for one collection only:
+ * volumeStats(items), volumeStats(items, nowMs),
+ * volumeStats(items, collectionAddress) or
+ * volumeStats(items, nowMs, collectionAddress).
+ */
+export function volumeStats(
+  items: ActivityItem[],
+  nowOrCollection?: number | string,
+  collectionArg?: string,
+): VolumeStats {
+  const now = typeof nowOrCollection === "number" ? nowOrCollection : Date.now();
+  const collection =
+    collectionArg ?? (typeof nowOrCollection === "string" ? nowOrCollection : undefined);
   const dayAgo = now - 24 * 60 * 60 * 1000;
   let volume24h = 0n;
   let totalVolume = 0n;
@@ -35,6 +55,7 @@ export function volumeStats(items: ActivityItem[], now = Date.now()): VolumeStat
   let totalSales = 0;
   for (const item of items) {
     if (!isSale(item) || item.priceWei === undefined) continue;
+    if (!inCollection(item, collection)) continue;
     totalVolume += item.priceWei;
     totalSales += 1;
     if (item.timestamp.getTime() >= dayAgo) {
@@ -45,11 +66,20 @@ export function volumeStats(items: ActivityItem[], now = Date.now()): VolumeStat
   return { volume24h, totalVolume, sales24h, totalSales };
 }
 
-/** tokenId (string) -> current owner, from newest ownership event. */
-export function ownersFromActivity(items: ActivityItem[]): Map<string, Address> {
+/**
+ * tokenId (string) -> current owner for ONE collection, from its newest
+ * ownership event. Defaults to Genesis (the historical caller), so
+ * other collections' mints/sales never pollute Genesis holders; pass
+ * the collection address for any other collection.
+ */
+export function ownersFromActivity(
+  items: ActivityItem[],
+  collection: string | undefined = QIMISYU_CONTRACTS.genesisCollection,
+): Map<string, Address> {
   const owners = new Map<string, Address>();
   // items are newest first; first ownership event per token wins.
   for (const item of items) {
+    if (!inCollection(item, collection)) continue;
     const key = item.tokenId.toString();
     if (owners.has(key)) continue;
     if (
@@ -87,13 +117,22 @@ export function holdersFromOwners(owners: Map<string, Address>): Holder[] {
 /** Above this many minted tokens, ownerOf-per-token gets too heavy. */
 export const OWNER_SCAN_LIMIT = 500;
 
-let ownersCache: { minted: number; promise: Promise<Map<string, Address>> } | undefined;
+const ownersCache = new Map<string, Promise<Map<string, Address>>>();
 
-/** Exact current owners via ownerOf for tokenIds 1..totalMinted. */
-export function fetchOwners(totalMinted: number): Promise<Map<string, Address>> {
-  if (ownersCache?.minted === totalMinted) return ownersCache.promise;
-  const collection = QIMISYU_CONTRACTS.genesisCollection;
+/**
+ * Exact current owners via ownerOf for tokenIds 1..totalMinted of one
+ * collection (Genesis by default). Cached per collection + supply, so
+ * a new mint (supply change) naturally rescans.
+ */
+export function fetchOwners(
+  totalMinted: number,
+  collection: Address | undefined = QIMISYU_CONTRACTS.genesisCollection,
+  force = false,
+): Promise<Map<string, Address>> {
   if (!collection) return Promise.reject(new Error("Collection not configured."));
+  const cacheKey = `${collection.toLowerCase()}:${totalMinted}`;
+  const cached = ownersCache.get(cacheKey);
+  if (cached && !force) return cached;
   const promise = (async () => {
     const owners = new Map<string, Address>();
     const ids = Array.from({ length: totalMinted }, (_, i) => i + 1);
@@ -103,7 +142,7 @@ export function fetchOwners(totalMinted: number): Promise<Map<string, Address>> 
         const id = ids[next++];
         try {
           const owner = await publicClient.readContract({
-            address: collection as Address,
+            address: collection,
             abi: qimisyuCollectionAbi,
             functionName: "ownerOf",
             args: [BigInt(id)],
@@ -117,11 +156,50 @@ export function fetchOwners(totalMinted: number): Promise<Map<string, Address>> 
     await Promise.all(Array.from({ length: Math.min(10, ids.length) }, worker));
     return owners;
   })().catch((err) => {
-    ownersCache = undefined;
+    ownersCache.delete(cacheKey);
     throw err;
   });
-  ownersCache = { minted: totalMinted, promise };
+  ownersCache.set(cacheKey, promise);
   return promise;
+}
+
+/* ------------------------------------------------------------------ */
+/* Trait rarity from real metadata attributes                          */
+/* ------------------------------------------------------------------ */
+
+export interface TraitCarrier {
+  tokenId: number;
+  traits: { type: string; value: string }[];
+}
+
+/**
+ * Rarity rank per token from trait frequency across the given items
+ * (score = sum of 1/frequency over the token's traits; rank 1 is
+ * rarest). Only meaningful when `items` covers (nearly) the whole
+ * collection's real metadata — callers must not present ranks computed
+ * from partial or invented traits as fact.
+ */
+export function rarityRanks(items: TraitCarrier[]): Map<number, number> {
+  const frequency = new Map<string, number>();
+  for (const item of items) {
+    for (const trait of item.traits) {
+      const key = `${trait.type}:${trait.value}`;
+      frequency.set(key, (frequency.get(key) ?? 0) + 1);
+    }
+  }
+  const scored = items
+    .filter((item) => item.traits.length > 0)
+    .map((item) => ({
+      tokenId: item.tokenId,
+      score: item.traits.reduce(
+        (sum, trait) => sum + 1 / (frequency.get(`${trait.type}:${trait.value}`) ?? 1),
+        0,
+      ),
+    }))
+    .sort((a, b) => b.score - a.score || a.tokenId - b.tokenId);
+  const ranks = new Map<number, number>();
+  scored.forEach((entry, index) => ranks.set(entry.tokenId, index + 1));
+  return ranks;
 }
 
 export type RangeKey = "1h" | "1d" | "7d" | "30d" | "all";
@@ -152,18 +230,21 @@ export interface Analytics {
 const BUCKETS = 24;
 
 /**
- * Analytics for one range. Volume/sales are bucketed sale events.
- * Floor is replayed from listing events (list sets a price;
- * cancel/sale/offer-accepted removes it), so the line only ever shows
- * floors that really existed — sparse data stays sparse.
+ * Analytics for one range, optionally restricted to one collection.
+ * Volume/sales are bucketed sale events. Floor is replayed from
+ * listing events (list sets a price; cancel/sale/offer-accepted
+ * removes it), keyed by collection + tokenId, so the line only ever
+ * shows floors that really existed — sparse data stays sparse.
  */
 export function analyticsFor(
   items: ActivityItem[],
   range: RangeKey,
   now = Date.now(),
+  collection?: string,
 ): Analytics {
+  const scoped = collection ? items.filter((item) => inCollection(item, collection)) : items;
   const rangeMs = RANGES.find((r) => r.key === range)?.ms;
-  const chronological = [...items].sort(
+  const chronological = [...scoped].sort(
     (a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex,
   );
   const start = rangeMs
@@ -203,7 +284,7 @@ export function analyticsFor(
         salesBuckets[bucket] += 1;
       }
     }
-    const key = item.tokenId.toString();
+    const key = `${item.collection.toLowerCase()}:${item.tokenId}`;
     let listingChanged = false;
     if (item.type === "list" && item.priceWei !== undefined) {
       activeListings.set(key, item.priceWei);

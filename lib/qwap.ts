@@ -17,8 +17,29 @@ export interface Quote {
   amountOutFormatted: string;
   /** Effective rate: 1 unit of `from` = rate units of `to`. */
   rate: number;
-  /** Estimated price impact in percent (vs a tiny reference trade). */
-  priceImpactPct: number;
+  /**
+   * Estimated price impact in percent (vs a tiny reference trade), or
+   * null when it could not be calculated — the UI shows "—", never a
+   * fabricated 0%.
+   */
+  priceImpactPct: number | null;
+}
+
+/** Plain decimal amount: digits with at most one dot, no sign/exponent. */
+export const AMOUNT_PATTERN = /^\d*(\.\d*)?$/;
+
+export function parseAmount(amountInHuman: string, decimals: number): bigint {
+  const value = amountInHuman.trim();
+  if (!AMOUNT_PATTERN.test(value) || value === "" || value === ".") {
+    throw new Error("Enter a valid amount, for example 1.5");
+  }
+  const fraction = value.split(".")[1] ?? "";
+  if (fraction.length > decimals) {
+    throw new Error(`Too many decimal places (max ${decimals}).`);
+  }
+  const parsed = parseUnits(value, decimals);
+  if (parsed <= 0n) throw new Error("Amount must be greater than zero.");
+  return parsed;
 }
 
 export async function getQuote(
@@ -28,8 +49,7 @@ export async function getQuote(
 ): Promise<Quote> {
   const fromToken = SWAP_TOKENS[from];
   const toToken = SWAP_TOKENS[to];
-  const amountIn = parseUnits(amountInHuman, fromToken.decimals);
-  if (amountIn <= 0n) throw new Error("Amount must be greater than zero.");
+  const amountIn = parseAmount(amountInHuman, fromToken.decimals);
   const path = swapPath(from, to);
 
   const amounts = await publicClient.readContract({
@@ -39,9 +59,14 @@ export async function getQuote(
     args: [amountIn, path],
   });
   const amountOut = amounts[amounts.length - 1];
+  if (amountOut <= 0n) throw new Error("No liquidity for this pair or amount right now.");
+
+  const rate =
+    Number(formatUnits(amountOut, toToken.decimals)) /
+    Number(formatUnits(amountIn, fromToken.decimals));
 
   // Price impact: compare effective rate against a tiny reference trade.
-  let priceImpactPct = 0;
+  let priceImpactPct: number | null = null;
   try {
     const refIn = parseUnits("0.001", fromToken.decimals);
     const refAmounts = await publicClient.readContract({
@@ -51,19 +76,20 @@ export async function getQuote(
       args: [refIn, path],
     });
     const refOut = refAmounts[refAmounts.length - 1];
-    const rate = Number(formatUnits(amountOut, toToken.decimals)) / Number(amountInHuman);
     const refRate =
       Number(formatUnits(refOut, toToken.decimals)) / Number(formatUnits(refIn, fromToken.decimals));
-    if (refRate > 0) priceImpactPct = Math.max(0, (1 - rate / refRate) * 100);
+    if (refRate > 0 && Number.isFinite(refRate) && Number.isFinite(rate)) {
+      priceImpactPct = Math.max(0, (1 - rate / refRate) * 100);
+    }
   } catch {
-    priceImpactPct = 0;
+    priceImpactPct = null;
   }
 
   return {
     amountIn,
     amountOut,
     amountOutFormatted: formatUnits(amountOut, toToken.decimals),
-    rate: Number(formatUnits(amountOut, toToken.decimals)) / Number(amountInHuman),
+    rate,
     priceImpactPct,
   };
 }
@@ -74,7 +100,17 @@ export async function getQmsPriceUsdc(): Promise<number> {
   return quote.rate;
 }
 
+export const MAX_SLIPPAGE_PCT = 50;
+
+/** Slippage must be a finite number between 0% and 50%. */
+export function isValidSlippage(slippagePct: number): boolean {
+  return Number.isFinite(slippagePct) && slippagePct >= 0 && slippagePct <= MAX_SLIPPAGE_PCT;
+}
+
 export function applySlippage(amountOut: bigint, slippagePct: number): bigint {
+  if (!isValidSlippage(slippagePct)) {
+    throw new Error(`Slippage must be between 0% and ${MAX_SLIPPAGE_PCT}%.`);
+  }
   const bps = BigInt(Math.round(slippagePct * 100));
   return (amountOut * (10_000n - bps)) / 10_000n;
 }

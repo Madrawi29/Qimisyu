@@ -117,7 +117,13 @@ export const erc20Abi = [
   },
 ] as const;
 
-/** Subset of QimisyuCollection the UI calls (full ABI in contracts/artifacts). */
+/**
+ * QimisyuCollection functions the UI calls (full ABI in contracts/artifacts).
+ * Signatures checked against contracts/QimisyuCollection.sol: `phase` is the
+ * Phase enum as uint8 (0 Closed, 1 Allowlist, 2 Public), `mint` takes an
+ * allowlist Merkle proof (empty array in the public phase), and
+ * `royaltyInfo` is ERC-2981 (receiver, amount).
+ */
 export const qimisyuCollectionAbi = [
   {
     type: "constructor",
@@ -133,9 +139,48 @@ export const qimisyuCollectionAbi = [
     ],
     stateMutability: "nonpayable",
   },
+  { type: "function", name: "name", inputs: [], outputs: [{ name: "", type: "string" }], stateMutability: "view" },
+  { type: "function", name: "symbol", inputs: [], outputs: [{ name: "", type: "string" }], stateMutability: "view" },
+  { type: "function", name: "owner", inputs: [], outputs: [{ name: "", type: "address" }], stateMutability: "view" },
   { type: "function", name: "setPhase", inputs: [{ name: "phase_", type: "uint8" }], outputs: [], stateMutability: "nonpayable" },
+  { type: "function", name: "setMintPrice", inputs: [{ name: "mintPrice_", type: "uint256" }], outputs: [], stateMutability: "nonpayable" },
+  { type: "function", name: "setMaxPerWallet", inputs: [{ name: "maxPerWallet_", type: "uint256" }], outputs: [], stateMutability: "nonpayable" },
   { type: "function", name: "setBaseURI", inputs: [{ name: "baseURI_", type: "string" }], outputs: [], stateMutability: "nonpayable" },
+  { type: "function", name: "setPaused", inputs: [{ name: "paused_", type: "bool" }], outputs: [], stateMutability: "nonpayable" },
+  {
+    type: "function",
+    name: "setRoyalty",
+    inputs: [
+      { name: "receiver", type: "address" },
+      { name: "bps", type: "uint256" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  { type: "function", name: "withdraw", inputs: [], outputs: [], stateMutability: "nonpayable" },
+  { type: "function", name: "totalSupply", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   { type: "function", name: "totalMinted", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
+  { type: "function", name: "baseURI", inputs: [], outputs: [{ name: "", type: "string" }], stateMutability: "view" },
+  {
+    type: "function",
+    name: "tokenURI",
+    inputs: [{ name: "tokenId", type: "uint256" }],
+    outputs: [{ name: "", type: "string" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "royaltyInfo",
+    inputs: [
+      { name: "tokenId", type: "uint256" },
+      { name: "salePrice", type: "uint256" },
+    ],
+    outputs: [
+      { name: "receiver", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    stateMutability: "view",
+  },
   { type: "function", name: "maxSupply", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   { type: "function", name: "mintPrice", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
   { type: "function", name: "maxPerWallet", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
@@ -593,4 +638,123 @@ export const qimisyuProfilesAbi = [
       }
     ]
   }
+] as const;
+
+/**
+ * QimisyuRegistry — on-chain directory of collections (contracts/
+ * QimisyuRegistry.sol). Registration is permissionless but bound to the
+ * collection's owner(); `featured` is curated by the registry owner only.
+ * Name/symbol are intentionally not stored here — read them from the
+ * collection contract itself. Not deployed yet: the address comes from
+ * NEXT_PUBLIC_QIMISYU_REGISTRY (see QIMISYU_CONTRACTS.registry).
+ */
+const registryEntryComponents = [
+  { name: "collection", type: "address" },
+  { name: "registrant", type: "address" },
+  { name: "description", type: "string" },
+  { name: "bannerURI", type: "string" },
+  { name: "featured", type: "bool" },
+  { name: "registeredAt", type: "uint256" },
+] as const;
+
+export const qimisyuRegistryAbi = [
+  { type: "function", name: "owner", inputs: [], outputs: [{ name: "", type: "address" }], stateMutability: "view" },
+  {
+    type: "function",
+    name: "register",
+    inputs: [
+      { name: "collection", type: "address" },
+      { name: "description", type: "string" },
+      { name: "bannerURI", type: "string" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "updateMetadata",
+    inputs: [
+      { name: "collection", type: "address" },
+      { name: "description", type: "string" },
+      { name: "bannerURI", type: "string" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "setFeatured",
+    inputs: [
+      { name: "collection", type: "address" },
+      { name: "featured", type: "bool" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  { type: "function", name: "totalCollections", inputs: [], outputs: [{ name: "", type: "uint256" }], stateMutability: "view" },
+  {
+    type: "function",
+    name: "isRegistered",
+    inputs: [{ name: "collection", type: "address" }],
+    outputs: [{ name: "", type: "bool" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "getCollection",
+    inputs: [{ name: "collection", type: "address" }],
+    outputs: [
+      {
+        name: "",
+        type: "tuple",
+        internalType: "struct QimisyuRegistry.CollectionEntry",
+        components: registryEntryComponents,
+      },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "getCollections",
+    inputs: [
+      { name: "offset", type: "uint256" },
+      { name: "limit", type: "uint256" },
+    ],
+    outputs: [
+      {
+        name: "",
+        type: "tuple[]",
+        internalType: "struct QimisyuRegistry.CollectionEntry[]",
+        components: registryEntryComponents,
+      },
+    ],
+    stateMutability: "view",
+  },
+  {
+    type: "event",
+    name: "CollectionRegistered",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "registrant", type: "address", indexed: true },
+      { name: "description", type: "string", indexed: false },
+      { name: "bannerURI", type: "string", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "CollectionUpdated",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "description", type: "string", indexed: false },
+      { name: "bannerURI", type: "string", indexed: false },
+    ],
+  },
+  {
+    type: "event",
+    name: "FeaturedChanged",
+    inputs: [
+      { name: "collection", type: "address", indexed: true },
+      { name: "featured", type: "bool", indexed: false },
+    ],
+  },
 ] as const;

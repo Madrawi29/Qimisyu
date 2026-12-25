@@ -1,8 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { Address } from "viem";
 import { NftArt } from "@/components/NftArt";
+import type { CollectionItem } from "@/components/NftCard";
 import { UserBadge } from "@/components/UserBadge";
+import { isGenesis } from "@/lib/collections";
 import { explorerTxUrl } from "@/lib/config";
 import { useProfiles } from "@/lib/profiles";
 import { DEMO_NFTS } from "@/lib/demo";
@@ -64,13 +67,21 @@ function AddressCell({ address }: { address?: string }) {
 
 export function ActivityFeed({
   qmsPriceUsdc,
+  collection,
+  collectionName,
+  itemFor,
   tokenIds,
   tokenId,
   address,
-  scopeLabel,
   compact = false,
 }: {
   qmsPriceUsdc?: number;
+  /** Restrict to this collection (and include its mint/transfer logs). */
+  collection?: Address;
+  /** Name for fallback item labels in this collection. */
+  collectionName?: string;
+  /** Resolve display name/image/rank for a token of `collection`. */
+  itemFor?: (tokenId: number) => CollectionItem;
   /** Restrict to these tokenIds (trait category); undefined = all. */
   tokenIds?: number[];
   /** Restrict to a single token (item modal). */
@@ -80,11 +91,17 @@ export function ActivityFeed({
   scopeLabel?: string;
   compact?: boolean;
 }) {
-  const { items, loading, error } = useActivity();
+  const { items, loading, error, truncated } = useActivity(
+    collection ? [collection] : undefined,
+  );
   const [filter, setFilter] = useState<FilterKey>("all");
 
   const visible = useMemo(() => {
-    let list = items ?? [];
+    let list: ActivityItem[] = items ?? [];
+    if (collection) {
+      const wanted = collection.toLowerCase();
+      list = list.filter((i) => i.collection.toLowerCase() === wanted);
+    }
     if (tokenId !== undefined) list = list.filter((i) => i.tokenId === BigInt(tokenId));
     if (address !== undefined) {
       const wanted = address.toLowerCase();
@@ -99,7 +116,7 @@ export function ActivityFeed({
     const types = FILTERS.find((f) => f.key === filter)?.types;
     if (types) list = list.filter((i) => types.includes(i.type));
     return compact ? list.slice(0, 10) : list;
-  }, [items, filter, tokenIds, tokenId, address, compact]);
+  }, [items, filter, collection, tokenIds, tokenId, address, compact]);
 
   // Warm the profile cache for every From/To in view (one batch read).
   useProfiles(visible.flatMap((i) => [i.from, i.to]));
@@ -108,6 +125,9 @@ export function ActivityFeed({
     <section className="activity" aria-label="Activity">
       <div className="activity-head">
         <h2>{compact ? "Item activity" : "Activity"}</h2>
+        {!compact && truncated && !loading && !error && (
+          <span className="badge-chip">Recent only</span>
+        )}
       </div>
 
       {!compact && (
@@ -147,7 +167,14 @@ export function ActivityFeed({
             <span>Time</span>
           </div>
           {visible.map((item) => (
-            <ActivityRow key={`${item.txHash}-${item.logIndex}-${item.type}`} item={item} qmsPriceUsdc={qmsPriceUsdc} />
+            <ActivityRow
+              key={`${item.collection}-${item.txHash}-${item.logIndex}-${item.type}`}
+              item={item}
+              collection={collection}
+              collectionName={collectionName}
+              itemFor={itemFor}
+              qmsPriceUsdc={qmsPriceUsdc}
+            />
           ))}
         </div>
       )}
@@ -155,9 +182,32 @@ export function ActivityFeed({
   );
 }
 
-function ActivityRow({ item, qmsPriceUsdc }: { item: ActivityItem; qmsPriceUsdc?: number }) {
+function ActivityRow({
+  item,
+  collection,
+  collectionName,
+  itemFor,
+}: {
+  item: ActivityItem;
+  collection?: Address;
+  collectionName?: string;
+  itemFor?: (tokenId: number) => CollectionItem;
+  qmsPriceUsdc?: number;
+}) {
   const id = Number(item.tokenId);
-  const known = DEMO_NFTS.find((n) => n.tokenId === id);
+  const sameCollection =
+    collection && item.collection.toLowerCase() === collection.toLowerCase();
+  const resolved = sameCollection && itemFor ? itemFor(id) : undefined;
+  const genesis = isGenesis(item.collection);
+  const known = genesis ? DEMO_NFTS.find((n) => n.tokenId === id) : undefined;
+  const name =
+    resolved?.name ??
+    known?.name ??
+    (genesis
+      ? `Qimisyu Genesis #${id}`
+      : sameCollection && collectionName
+        ? `${collectionName} #${id}`
+        : `Item #${id}`);
   return (
     <div className="activity-row">
       <span className="activity-type">
@@ -165,9 +215,15 @@ function ActivityRow({ item, qmsPriceUsdc }: { item: ActivityItem; qmsPriceUsdc?
       </span>
       <span className="activity-item">
         <span className="activity-thumb">
-          <NftArt tokenId={id} hue={known?.hue ?? (id * 47) % 360} size="36px" />
+          <NftArt
+            tokenId={id}
+            hue={resolved?.hue ?? known?.hue ?? (id * 47) % 360}
+            size="36px"
+            imageUrl={resolved?.imageUrl}
+            label={name}
+          />
         </span>
-        {known?.name ?? `Qimisyu Genesis #${id}`}
+        {name}
       </span>
       <span>
         {item.priceWei !== undefined ? (
@@ -179,7 +235,9 @@ function ActivityRow({ item, qmsPriceUsdc }: { item: ActivityItem; qmsPriceUsdc?
         )}
       </span>
       <span className="muted">1</span>
-      <span className="muted">{known ? `#${known.rarityRank}` : "—"}</span>
+      <span className="muted">
+        {resolved?.rarityRank !== undefined ? `#${resolved.rarityRank}` : "—"}
+      </span>
       <AddressCell address={item.from} />
       <AddressCell address={item.to} />
       <span title={item.timestamp.toLocaleString()}>

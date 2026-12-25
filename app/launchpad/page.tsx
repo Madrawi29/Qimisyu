@@ -1,95 +1,151 @@
 "use client";
 
+/**
+ * Launchpad: every collection from lib/collections.ts, mintable ones
+ * first, with direct mint per collection. Sold out / allowlist /
+ * paused / closed are labelled honestly and cannot be minted here.
+ * No demo figures: loading and error states say so, with retry.
+ */
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CollectionArt } from "@/components/LaunchDashboard";
 import { TxLinks, type TxEntry } from "@/components/TxLinks";
-import { useCallback, useEffect, useState } from "react";
-import { formatEther } from "viem";
-import { NftArt } from "@/components/NftArt";
 import { qimisyuCollectionAbi } from "@/lib/abis";
-import { GENESIS, NFT_CONTRACTS_DEPLOYED, QIMISYU_CONTRACTS, publicClient } from "@/lib/config";
-import { DEMO_STATS } from "@/lib/demo";
-import { useWallet, waitForFinalized, writeWithGasBuffer } from "@/lib/wallet";
+import {
+  collectionHref,
+  fetchCollections,
+  refreshCollections,
+  type CollectionInfo,
+} from "@/lib/collections";
+import { publicClient } from "@/lib/config";
+import { friendlyError } from "@/lib/errors";
+import { formatQms } from "@/lib/marketStats";
+import { useWallet, writeWithGasBuffer } from "@/lib/wallet";
 
-const PHASE_LABELS = ["Closed", "Allowlist", "Public"] as const;
+/** mintedPerWallet is not in the shared ABI; read it with a local fragment. */
+const mintedPerWalletAbi = [
+  {
+    type: "function",
+    name: "mintedPerWallet",
+    inputs: [{ name: "", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
+  },
+] as const;
 
-interface LiveState {
-  totalMinted: number;
-  maxSupply: number;
-  mintPriceWei: bigint;
-  phase: number;
-  paused: boolean;
+const MAX_SHOWN = 50;
+
+type MintStatus = "open" | "allowlist" | "paused" | "closed" | "sold-out";
+
+function mintStatus(info: CollectionInfo): MintStatus {
+  if (info.maxSupply > 0 && info.totalSupply >= info.maxSupply) return "sold-out";
+  if (info.paused) return "paused";
+  if (info.phase === 2) return "open";
+  if (info.phase === 1) return "allowlist";
+  return "closed";
 }
 
-export default function LaunchpadPage() {
-  const { address, onQms, walletClient, connect, refreshBalances } = useWallet();
-  const [live, setLive] = useState<LiveState | undefined>();
-  const [quantity, setQuantity] = useState(1);
-  const [status, setStatus] = useState<string | undefined>();
-  const [txs, setTxs] = useState<TxEntry[]>([]);
-  const [error, setError] = useState<string | undefined>();
+const STATUS_LABEL: Record<MintStatus, string> = {
+  open: "Mint open",
+  allowlist: "Allowlist only",
+  paused: "Paused",
+  closed: "Mint closed",
+  "sold-out": "Sold out",
+};
+
+const STATUS_ORDER: Record<MintStatus, number> = {
+  open: 0,
+  allowlist: 1,
+  paused: 2,
+  closed: 3,
+  "sold-out": 4,
+};
+
+function MintCard({
+  info,
+  onMinted,
+}: {
+  info: CollectionInfo;
+  onMinted: () => Promise<void>;
+}) {
+  const { address, onQms, walletClient, connect, switchToQms, refreshBalances } =
+    useWallet();
+  const [quantity, setQuantity] = useState("1");
+  const [mintedByWallet, setMintedByWallet] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | undefined>();
+  const [error, setError] = useState<string | undefined>();
+  const [txs, setTxs] = useState<TxEntry[]>([]);
 
-  const collection = QIMISYU_CONTRACTS.genesisCollection;
-
-  const loadLive = useCallback(async () => {
-    if (!collection) return;
-    try {
-      const [totalMinted, maxSupply, mintPriceWei, phase, paused] = await Promise.all([
-        publicClient.readContract({ address: collection, abi: qimisyuCollectionAbi, functionName: "totalMinted" }),
-        publicClient.readContract({ address: collection, abi: qimisyuCollectionAbi, functionName: "maxSupply" }),
-        publicClient.readContract({ address: collection, abi: qimisyuCollectionAbi, functionName: "mintPrice" }),
-        publicClient.readContract({ address: collection, abi: qimisyuCollectionAbi, functionName: "phase" }),
-        publicClient.readContract({ address: collection, abi: qimisyuCollectionAbi, functionName: "paused" }),
-      ]);
-      setLive({
-        totalMinted: Number(totalMinted),
-        maxSupply: Number(maxSupply),
-        mintPriceWei,
-        phase: Number(phase),
-        paused,
-      });
-    } catch {
-      setError("Could not load the collection right now. Please try again.");
-    }
-  }, [collection]);
+  const state = mintStatus(info);
+  const remainingSupply =
+    info.maxSupply > 0 ? Math.max(0, info.maxSupply - info.totalSupply) : undefined;
+  const remainingAllowance =
+    mintedByWallet === undefined
+      ? undefined
+      : Math.max(0, info.maxPerWallet - mintedByWallet);
+  const walletCap = info.maxPerWallet || 1;
+  const maxQuantity = Math.min(
+    walletCap,
+    remainingSupply ?? walletCap,
+    remainingAllowance ?? walletCap,
+  );
+  const qty = Number(quantity);
+  const qtyValid = Number.isInteger(qty) && qty >= 1 && qty <= maxQuantity;
+  const mintedPct =
+    info.maxSupply > 0
+      ? Math.min(100, (info.totalSupply / info.maxSupply) * 100)
+      : 0;
 
   useEffect(() => {
-    void loadLive();
-  }, [loadLive]);
-
-  const minted = live?.totalMinted ?? DEMO_STATS.demoMinted;
-  const supply = live?.maxSupply ?? GENESIS.maxSupply;
-  const priceQms = live ? Number(formatEther(live.mintPriceWei)) : Number(GENESIS.mintPriceQms);
-  const phaseLabel = live ? PHASE_LABELS[live.phase] ?? "Unknown" : "Public";
+    if (!address) {
+      setMintedByWallet(undefined);
+      return;
+    }
+    let cancelled = false;
+    publicClient
+      .readContract({
+        address: info.address,
+        abi: mintedPerWalletAbi,
+        functionName: "mintedPerWallet",
+        args: [address],
+      })
+      .then((count) => {
+        if (!cancelled) setMintedByWallet(Number(count));
+      })
+      .catch(() => {
+        if (!cancelled) setMintedByWallet(undefined);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address, info.address, info.totalSupply]);
 
   async function mint() {
-    if (!walletClient || !collection || !live) return;
+    if (!walletClient || !address || !qtyValid) return;
     setBusy(true);
     setError(undefined);
     setStatus("Confirm the mint in your wallet…");
     try {
       const hash = await writeWithGasBuffer(walletClient, {
-        address: collection,
+        address: info.address,
         abi: qimisyuCollectionAbi as never,
         functionName: "mint",
-        // Public phase needs no Merkle proof. Allowlist proofs are served by
-        // the creator backend in MVP 2; the contract already verifies them.
-        args: [BigInt(quantity), []],
-        value: live.mintPriceWei * BigInt(quantity),
+        // Public phase only here; allowlist proofs are not served in-app.
+        args: [BigInt(qty), []],
+        value: info.mintPriceWei * BigInt(qty),
       } as never);
-      setTxs([{ label: "Mint transaction", hash }]);
-      setStatus("Mint submitted — waiting for confirmation…");
+      setTxs([{ label: `Mint ${info.name}`, hash }]);
+      setStatus("Mint sent — waiting for confirmation…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      setStatus("Mint confirmed. Waiting for finality…");
-      const finalized = await waitForFinalized(receipt.blockNumber);
-      setStatus(
-        finalized
-          ? "Mint finalized ✓"
-          : "Mint confirmed.",
-      );
-      await loadLive();
+      if (receipt.status === "reverted") {
+        throw new Error("The transaction was reverted on-chain.");
+      }
+      setStatus(`Minted ${qty} ${info.name} ✓`);
+      await onMinted();
       await refreshBalances();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Mint failed.");
+      setError(friendlyError(err, "Mint failed. Please try again."));
       setStatus(undefined);
     } finally {
       setBusy(false);
@@ -97,92 +153,229 @@ export default function LaunchpadPage() {
   }
 
   return (
+    <article className="directory-card">
+      <div className="directory-art">
+        <CollectionArt info={info} />
+        <span className="badge badge-yours">{STATUS_LABEL[state].toUpperCase()}</span>
+        {info.featured && (
+          <span className="badge" style={{ left: 10 }}>
+            Featured
+          </span>
+        )}
+      </div>
+      <div className="directory-body">
+        <div className="directory-name">
+          {info.name}
+          {info.symbol && <span className="muted"> · {info.symbol}</span>}
+        </div>
+
+        <div className="kv" style={{ margin: "14px 0" }}>
+          <div>
+            <div className="label">Price</div>
+            <strong>{formatQms(info.mintPriceWei)} QMS</strong>
+          </div>
+          <div>
+            <div className="label">Max per wallet</div>
+            <strong>{info.maxPerWallet || "—"}</strong>
+          </div>
+          <div>
+            <div className="label">Minted</div>
+            <strong>
+              {info.totalSupply.toLocaleString()}
+              {info.maxSupply > 0 ? ` / ${info.maxSupply.toLocaleString()}` : ""}
+            </strong>
+          </div>
+          {address && mintedByWallet !== undefined && (
+            <div>
+              <div className="label">You minted</div>
+              <strong>{mintedByWallet}</strong>
+            </div>
+          )}
+        </div>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label={`${info.name} mint progress`}
+          aria-valuenow={Math.round(mintedPct)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div style={{ width: `${mintedPct}%` }} />
+        </div>
+
+        {state === "open" ? (
+          <>
+            <div className="toolbar">
+              <label className="muted" htmlFor={`qty-${info.address}`}>
+                Quantity
+              </label>
+              <input
+                id={`qty-${info.address}`}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                inputMode="numeric"
+                style={{ width: 84 }}
+                aria-invalid={!qtyValid}
+              />
+              <span>
+                Total{" "}
+                <strong>
+                  {qtyValid ? formatQms(info.mintPriceWei * BigInt(qty)) : "—"} QMS
+                </strong>
+              </span>
+            </div>
+            {!qtyValid && (
+              <p className="error" style={{ marginBottom: 0 }}>
+                {remainingAllowance === 0
+                  ? "You reached the per-wallet limit."
+                  : `Enter 1–${maxQuantity}.`}
+              </p>
+            )}
+            <div className="hero-actions" style={{ marginTop: 16 }}>
+              {!address ? (
+                <button className="btn btn-primary" onClick={() => void connect()}>
+                  Connect Wallet to Mint
+                </button>
+              ) : !onQms ? (
+                <button className="btn btn-warn" onClick={() => void switchToQms()}>
+                  Switch to QMS Testnet
+                </button>
+              ) : (
+                <button
+                  className="btn btn-primary"
+                  disabled={busy || !qtyValid}
+                  onClick={() => void mint()}
+                >
+                  {busy ? "Minting…" : `Mint ${qtyValid ? qty : ""}`}
+                </button>
+              )}
+              <Link className="btn" href={collectionHref(info)}>
+                View collection
+              </Link>
+            </div>
+          </>
+        ) : (
+          <div className="hero-actions" style={{ marginTop: 16 }}>
+            <button className="btn btn-primary" disabled>
+              {STATUS_LABEL[state]}
+            </button>
+            <Link className="btn" href={collectionHref(info)}>
+              View collection
+            </Link>
+          </div>
+        )}
+
+        {status && (
+          <p className="notice notice-ok" style={{ marginTop: 14 }}>
+            {status}
+          </p>
+        )}
+        <TxLinks txs={txs} />
+        {error && (
+          <p className="notice notice-error" style={{ marginTop: 14 }}>
+            {error}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+export default function LaunchpadPage() {
+  const [collections, setCollections] = useState<CollectionInfo[]>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const reload = useCallback(async (force: boolean) => {
+    setLoading(true);
+    try {
+      const next = force ? await refreshCollections() : await fetchCollections();
+      setCollections(next);
+      setError(false);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload(false);
+  }, [reload]);
+
+  const sorted = useMemo(() => {
+    const list = [...(collections ?? [])];
+    list.sort((a, b) => {
+      const byStatus = STATUS_ORDER[mintStatus(a)] - STATUS_ORDER[mintStatus(b)];
+      if (byStatus !== 0) return byStatus;
+      if (a.featured !== b.featured) return a.featured ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+    return list;
+  }, [collections]);
+
+  const shown = sorted.slice(0, MAX_SHOWN);
+
+  return (
     <>
       <section className="hero">
-        <h1>{GENESIS.name}</h1>
+        <h1>Launchpad</h1>
       </section>
 
-      <div className="modal-grid">
-        <div className="modal-art">
-          <NftArt tokenId={1} hue={262} />
-        </div>
-        <div className="card">
-          <h2>Mint</h2>
-          <div className="kv">
-            <div>
-              <div className="label">Phase</div>
-              <strong>{phaseLabel}</strong>
-              {live?.paused && <span className="muted"> · paused</span>}
-            </div>
-            <div>
-              <div className="label">Price</div>
-              <strong>{priceQms} QMS</strong>
-            </div>
-            <div>
-              <div className="label">Max per wallet</div>
-              <strong>{GENESIS.maxPerWallet}</strong>
-            </div>
-            <div>
-              <div className="label">Minted</div>
-              <strong>
-                {minted.toLocaleString()} / {supply.toLocaleString()}
-              </strong>
-            </div>
-          </div>
-          <div className="progress" aria-label="Mint progress">
-            <div style={{ width: `${Math.min(100, (minted / supply) * 100)}%` }} />
-          </div>
-
-          <div className="toolbar">
-            <label className="muted" htmlFor="qty">
-              Quantity
-            </label>
-            <select id="qty" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}>
-              {Array.from({ length: GENESIS.maxPerWallet }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span>
-              Total <strong>{(priceQms * quantity).toFixed(2)} QMS</strong>
-            </span>
-          </div>
-
-          <div style={{ marginTop: 18 }}>
-            {!NFT_CONTRACTS_DEPLOYED ? (
-              <>
-                <button className="btn btn-primary full" disabled>
-                  Mint — contracts not deployed yet
-                </button>
-              </>
-            ) : !address ? (
-              <button className="btn btn-primary full" onClick={() => void connect()}>
-                Connect Wallet to Mint
-              </button>
-            ) : !onQms ? (
-              <p className="notice">Switch your wallet to QMS Testnet to mint.</p>
-            ) : (
-              <button
-                className="btn btn-primary full"
-                disabled={busy || !live || live.phase === 0 || live.paused}
-                onClick={() => void mint()}
-              >
-                {busy
-                  ? "Minting…"
-                  : live?.phase === 0
-                    ? "Mint is closed"
-                    : `Mint ${quantity} for ${(priceQms * quantity).toFixed(2)} QMS`}
-              </button>
-            )}
-          </div>
-
-          {status && <p className="notice notice-ok" style={{ marginTop: 14 }}>{status}</p>}
-          <TxLinks txs={txs} />
-          {error && <p className="notice notice-error" style={{ marginTop: 14 }}>{error}</p>}
-
-        </div>
+      <div className="section-head">
+        <h2>Drops</h2>
+        <button
+          className="btn btn-ghost"
+          onClick={() => void reload(true)}
+          disabled={loading}
+        >
+          Refresh
+        </button>
       </div>
+
+      {loading && collections === undefined ? (
+        <p className="muted">Loading…</p>
+      ) : error && collections === undefined ? (
+        <div className="card" style={{ marginTop: 18 }}>
+          <p style={{ marginTop: 0 }}>Drops are unavailable right now.</p>
+          <button className="btn" onClick={() => void reload(true)}>
+            Try again
+          </button>
+        </div>
+      ) : sorted.length === 0 ? (
+        <div className="card" style={{ marginTop: 18 }}>
+          <p style={{ marginTop: 0 }}>
+            <strong>No drops yet</strong>
+          </p>
+          <button className="btn" onClick={() => void reload(true)}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <>
+          <div
+            className="directory-grid"
+            style={{
+              gridTemplateColumns: "repeat(auto-fill, minmax(min(420px, 100%), 1fr))",
+              marginTop: 18,
+            }}
+          >
+            {shown.map((info) => (
+              <MintCard
+                key={info.address.toLowerCase()}
+                info={info}
+                onMinted={() => reload(true)}
+              />
+            ))}
+          </div>
+          {sorted.length > MAX_SHOWN && (
+            <p className="muted">
+              Showing {MAX_SHOWN} of {sorted.length} collections.{" "}
+              <Link href="/marketplace">Browse all in Marketplace</Link>
+            </p>
+          )}
+        </>
+      )}
     </>
   );
 }

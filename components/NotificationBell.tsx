@@ -27,6 +27,7 @@ import { useProfiles } from "@/lib/profiles";
 import { useWallet } from "@/lib/wallet";
 
 const POLL_MS = 60_000;
+const MAX_READ_IDS = 300;
 const storageKey = (address: string) =>
   `qimisyu-notifications-read:${address.toLowerCase()}`;
 
@@ -40,10 +41,27 @@ function loadReadIds(address: string): Set<string> {
   }
 }
 
-function saveReadIds(address: string, ids: Set<string>) {
+/**
+ * Persist read ids, keeping the 300 NEWEST. `newestFirst` is the current
+ * notification list order; any other stored ids follow in reverse
+ * insertion order (most recently added first). Slicing the raw set
+ * would keep the oldest ids and drop the newest — the badge would
+ * resurrect for fresh notices once the set passed 300.
+ */
+function saveReadIds(address: string, ids: Set<string>, newestFirst: string[] = []) {
   try {
-    // Keep the stored set bounded; ids are newest-first in the list.
-    localStorage.setItem(storageKey(address), JSON.stringify([...ids].slice(0, 300)));
+    const seen = new Set<string>();
+    const ordered: string[] = [];
+    for (const id of [...newestFirst, ...[...ids].reverse()]) {
+      if (ids.has(id) && !seen.has(id)) {
+        seen.add(id);
+        ordered.push(id);
+      }
+    }
+    localStorage.setItem(
+      storageKey(address),
+      JSON.stringify(ordered.slice(0, MAX_READ_IDS)),
+    );
   } catch {
     // Private mode / quota: badge simply resets next visit.
   }
@@ -80,6 +98,10 @@ export function NotificationBell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
   openRef.current = open;
+  const addressRef = useRef(address);
+  addressRef.current = address;
+  const readIdsRef = useRef(readIds);
+  readIdsRef.current = readIds;
 
   // Counterparty names/avatars (never show an address when a name exists).
   const profiles = useProfiles((items ?? []).map((n) => n.counterparty));
@@ -87,38 +109,38 @@ export function NotificationBell() {
   const refresh = useCallback(
     async (force: boolean) => {
       if (!address) return;
+      const requestedFor = address;
+      // Wallet-switch guard: a fetch started for the previous wallet
+      // must never land in the new wallet's panel or read-state.
+      const stillCurrent = () =>
+        addressRef.current?.toLowerCase() === requestedFor.toLowerCase();
       setLoading(true);
       try {
-        const next = await fetchNotifications(address, force);
+        const next = await fetchNotifications(requestedFor, force);
+        if (!stillCurrent()) return;
         setItems(next);
         setError(false);
         if (openRef.current) {
           // Panel is open: new arrivals join the highlight set and are
           // marked read so the badge stays clear while viewing.
-          setReadIds((prev) => {
+          const prev = readIdsRef.current;
+          const fresh = next.filter((n) => !prev.has(n.id));
+          if (fresh.length > 0) {
             const merged = new Set(prev);
-            let changed = false;
-            for (const n of next) {
-              if (!merged.has(n.id)) {
-                merged.add(n.id);
-                changed = true;
-              }
-            }
-            if (changed) {
-              saveReadIds(address, merged);
-              setHighlightIds((h) => {
-                const nextHighlight = new Set(h);
-                for (const n of next) if (!prev.has(n.id)) nextHighlight.add(n.id);
-                return nextHighlight;
-              });
-            }
-            return merged;
-          });
+            for (const n of next) merged.add(n.id);
+            setReadIds(merged);
+            saveReadIds(requestedFor, merged, next.map((n) => n.id));
+            setHighlightIds((h) => {
+              const nextHighlight = new Set(h);
+              for (const n of fresh) nextHighlight.add(n.id);
+              return nextHighlight;
+            });
+          }
         }
       } catch {
-        setError(true);
+        if (stillCurrent()) setError(true);
       } finally {
-        setLoading(false);
+        if (stillCurrent()) setLoading(false);
       }
     },
     [address],
@@ -183,7 +205,7 @@ export function NotificationBell() {
         const merged = new Set(readIds);
         for (const n of items) merged.add(n.id);
         setReadIds(merged);
-        saveReadIds(address, merged);
+        saveReadIds(address, merged, items.map((n) => n.id));
       }
       void refresh(true);
     }
@@ -195,7 +217,7 @@ export function NotificationBell() {
     const merged = new Set(readIds);
     for (const n of items) merged.add(n.id);
     setReadIds(merged);
-    saveReadIds(address, merged);
+    saveReadIds(address, merged, items.map((n) => n.id));
     setHighlightIds(new Set());
   }
 
@@ -205,7 +227,7 @@ export function NotificationBell() {
     const profile = counterparty
       ? profiles.get(counterparty.toLowerCase())
       : undefined;
-    const label = profile?.name || "a collector";
+    const label = profile?.name || "Collector";
     return notification.detail.replace("{counterparty}", label);
   }
 
@@ -300,7 +322,7 @@ export function NotificationBell() {
                           {notification.counterparty && (
                             <UserAvatar
                               avatar={counterpartyProfile?.avatar}
-                              seed={counterpartyProfile?.name || notification.counterparty}
+                              seed={counterpartyProfile?.name || "Collector"}
                               size={18}
                             />
                           )}

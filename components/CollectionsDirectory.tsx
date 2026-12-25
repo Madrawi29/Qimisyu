@@ -1,44 +1,30 @@
 "use client";
 
+/**
+ * Marketplace landing: directory of every collection from
+ * lib/collections.ts fetchCollections() (registry + Genesis + this
+ * browser's launched collections). Cards open the collection page —
+ * never QMSScan. Stats are live: floor/top offer/listed from
+ * marketplace stats, volume from activity, owners from a capped
+ * ownerOf scan. No Launch CTA here; Launch lives in its own menu.
+ */
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import type { Address } from "viem";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CollectionArt } from "@/components/LaunchDashboard";
 import { qimisyuCollectionAbi } from "@/lib/abis";
-import { GENESIS, QIMISYU_CONTRACTS, explorerAddressUrl, publicClient } from "@/lib/config";
 import {
-  OWNER_SCAN_LIMIT,
-  fetchOwners,
-  holdersFromOwners,
-  ownersFromActivity,
-  volumeStats,
-} from "@/lib/collectionInsights";
+  collectionHref,
+  fetchCollections,
+  isGenesis,
+  refreshCollections,
+  type CollectionInfo,
+} from "@/lib/collections";
+import { OWNER_SCAN_LIMIT, fetchOwners, volumeStats } from "@/lib/collectionInsights";
+import { publicClient } from "@/lib/config";
 import { collectionStats, formatQms } from "@/lib/marketStats";
-import { useProfile } from "@/lib/profiles";
 import { useActivity } from "@/lib/useActivity";
 import { useMarketStats } from "@/lib/useMarketStats";
-import { NftArt } from "./NftArt";
-
-/**
- * Marketplace landing page: a directory of collections (OpenSea style),
- * not the inside of one collection. Clicking a collection card opens its
- * full collection page. Stats are live on-chain, shared through the same
- * module caches the collection page uses.
- *
- * Collections shown: Qimisyu Genesis (the live collection) plus any
- * collections this browser launched via /launch (localStorage). There is
- * no indexer yet, so other users' launched collections cannot be listed
- * here — the UI says so instead of inventing collections.
- */
-
-interface LaunchedCollection {
-  name: string;
-  symbol: string;
-  address: string;
-  owner: string;
-  at: string;
-}
-
-const STORAGE_KEY = "qimisyu-launched-collections";
+import { useWallet } from "@/lib/wallet";
 
 type SortTab = "all" | "trending" | "top-volume";
 
@@ -48,26 +34,8 @@ const TABS: { key: SortTab; label: string }[] = [
   { key: "top-volume", label: "Top by volume" },
 ];
 
-interface CardData {
-  key: string;
-  name: string;
-  symbol?: string;
-  address: Address;
-  href?: string;
-  external?: boolean;
-  yours?: boolean;
-  /** Collection owner wallet (launched collections), for the badge label. */
-  owner?: string;
-  floor?: bigint;
-  topOffer?: bigint;
-  listedCount?: number;
-  volume24h?: bigint;
-  totalVolume?: bigint;
-  owners?: number;
-  itemsMinted?: number;
-  statsError: boolean;
-  activityError: boolean;
-}
+/** Owner scans are one read per token; cap how many collections scan. */
+const MAX_OWNER_SCANS = 24;
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -87,242 +55,241 @@ function qmsOrDash(wei: bigint | undefined, error: boolean, loading: boolean): s
 function countOrDash(n: number | undefined, error: boolean, loading: boolean): string {
   if (error) return "Unavailable";
   if (loading) return "…";
-  return n === undefined ? "—" : String(n);
+  return n === undefined ? "—" : n.toLocaleString();
 }
 
-function CollectionCard({ card, loading }: { card: CardData; loading: boolean }) {
-  const ownerProfile = useProfile(card.yours ? card.owner : undefined);
-  const body = (
-    <>
+interface CardData {
+  info: CollectionInfo;
+  yours: boolean;
+  floor?: bigint;
+  topOffer?: bigint;
+  listedCount?: number;
+  volume24h?: bigint;
+  totalVolume?: bigint;
+  owners?: number;
+  ownersLoading: boolean;
+}
+
+function CollectionCard({
+  card,
+  statsLoading,
+  statsError,
+  activityLoading,
+  activityError,
+}: {
+  card: CardData;
+  statsLoading: boolean;
+  statsError: boolean;
+  activityLoading: boolean;
+  activityError: boolean;
+}) {
+  const { info } = card;
+  const soldOut = info.maxSupply > 0 && info.totalSupply >= info.maxSupply;
+  const mintLabel = soldOut
+    ? "Sold out"
+    : info.paused
+      ? "Paused"
+      : info.phase === 2
+        ? "Mint open"
+        : info.phase === 1
+          ? "Allowlist"
+          : "Mint closed";
+  return (
+    <Link href={collectionHref(info)} className="directory-card">
       <div className="directory-art">
-        <NftArt tokenId={1} hue={card.yours ? 160 : 262} />
-        {card.yours && (
-          <span className="badge badge-yours">{ownerProfile?.name || "YOURS"}</span>
+        <CollectionArt info={info} />
+        {info.featured && (
+          <span className="badge" style={{ left: 10 }}>
+            Featured
+          </span>
         )}
+        {card.yours && <span className="badge badge-yours">Yours</span>}
       </div>
       <div className="directory-body">
         <div className="directory-name">
-          {card.name}
-          {card.symbol && <span className="muted"> · {card.symbol}</span>}
+          {info.name}
+          {info.symbol && <span className="muted"> · {info.symbol}</span>}
+        </div>
+        {info.description && (
+          <p
+            className="muted"
+            style={{
+              margin: "8px 0 0",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {info.description}
+          </p>
+        )}
+        <div style={{ marginTop: 10 }}>
+          <span className="badge-chip">{mintLabel}</span>
         </div>
         <div className="directory-stats">
-          <Stat label="Floor" value={qmsOrDash(card.floor, card.statsError, loading)} />
-          <Stat label="Top offer" value={qmsOrDash(card.topOffer, card.statsError, loading)} />
+          <Stat label="Floor" value={qmsOrDash(card.floor, statsError, statsLoading)} />
+          <Stat
+            label="Top offer"
+            value={qmsOrDash(card.topOffer, statsError, statsLoading)}
+          />
           <Stat
             label="Volume"
-            value={qmsOrDash(card.totalVolume, card.activityError, loading)}
+            value={qmsOrDash(card.totalVolume, activityError, activityLoading)}
           />
           <Stat
             label="Listed"
-            value={countOrDash(card.listedCount, card.statsError, loading)}
+            value={countOrDash(card.listedCount, statsError, statsLoading)}
           />
-          <Stat label="Owners" value={countOrDash(card.owners, false, loading)} />
-          <Stat label="Items" value={countOrDash(card.itemsMinted, false, loading)} />
+          <Stat label="Owners" value={countOrDash(card.owners, false, card.ownersLoading)} />
+          <Stat label="Items" value={info.totalSupply.toLocaleString()} />
         </div>
       </div>
-    </>
-  );
-  if (card.href && !card.external) {
-    return (
-      <Link href={card.href} className="directory-card">
-        {body}
-      </Link>
-    );
-  }
-  return (
-    <a
-      href={card.href ?? explorerAddressUrl(card.address)}
-      target="_blank"
-      rel="noreferrer"
-      className="directory-card"
-    >
-      {body}
-    </a>
+    </Link>
   );
 }
 
-/** totalMinted + unique owners for one collection contract (ownerOf scan, capped). */
-async function fetchMintedAndOwners(
-  address: Address,
-  genesisOwners?: Map<string, Address>,
-): Promise<{ minted?: number; owners?: number }> {
-  const minted = Number(
-    await publicClient.readContract({
-      address,
-      abi: qimisyuCollectionAbi,
-      functionName: "totalMinted",
-    }),
-  );
-  if (genesisOwners) {
-    return { minted, owners: holdersFromOwners(genesisOwners).length };
+/** Unique owners via ownerOf scan (capped); undefined when too large. */
+async function fetchOwnerCount(info: CollectionInfo): Promise<number | undefined> {
+  if (info.totalSupply === 0) return 0;
+  if (info.totalSupply > OWNER_SCAN_LIMIT) return undefined;
+  if (isGenesis(info.address)) {
+    const owners = await fetchOwners(info.totalSupply);
+    return new Set([...owners.values()].map((a) => a.toLowerCase())).size;
   }
-  if (minted > OWNER_SCAN_LIMIT) return { minted };
-  const owners = new Map<string, Address>();
-  const ids = Array.from({ length: minted }, (_, i) => i + 1);
+  const owners = new Set<string>();
+  const ids = Array.from({ length: info.totalSupply }, (_, i) => i + 1);
   let next = 0;
   async function worker() {
     while (next < ids.length) {
       const id = ids[next++];
       try {
         const owner = await publicClient.readContract({
-          address,
+          address: info.address,
           abi: qimisyuCollectionAbi,
           functionName: "ownerOf",
           args: [BigInt(id)],
         });
-        owners.set(String(id), owner as Address);
+        owners.add(owner.toLowerCase());
       } catch {
-        // Burned / nonexistent token: skip.
+        // Nonexistent token: skip.
       }
     }
   }
   await Promise.all(Array.from({ length: Math.min(10, ids.length) }, worker));
-  return { minted, owners: holdersFromOwners(owners).length };
+  return owners.size;
 }
 
 export function CollectionsDirectory() {
+  const { address } = useWallet();
   const [tab, setTab] = useState<SortTab>("all");
-  const [launched, setLaunched] = useState<LaunchedCollection[]>([]);
-  const [chainInfo, setChainInfo] = useState<
-    Map<string, { minted?: number; owners?: number }>
-  >(new Map());
+  const [search, setSearch] = useState("");
+  const [collections, setCollections] = useState<CollectionInfo[]>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [ownersByAddress, setOwnersByAddress] = useState<Map<string, number>>(new Map());
+  const [ownersPending, setOwnersPending] = useState<Set<string>>(new Set());
   const { stats, loading: statsLoading, error: statsError } = useMarketStats();
-  const { items: activity, loading: activityLoading, error: activityError } = useActivity();
+  const { items: activity, loading: activityLoading, error: activityError } =
+    useActivity(collections?.map((c) => c.address));
 
-  useEffect(() => {
+  const reload = useCallback(async (force: boolean) => {
+    setLoading(true);
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as LaunchedCollection[];
-      if (Array.isArray(parsed)) {
-        setLaunched(
-          parsed.filter(
-            (c) =>
-              c &&
-              typeof c.name === "string" &&
-              typeof c.address === "string" &&
-              /^0x[0-9a-fA-F]{40}$/.test(c.address),
-          ),
-        );
-      }
+      const next = force ? await refreshCollections() : await fetchCollections();
+      setCollections(next);
+      setError(false);
     } catch {
-      // storage unavailable; directory just shows Genesis + launch CTA
+      setError(true);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  const genesisAddress = QIMISYU_CONTRACTS.genesisCollection;
-
-  // Minted/owners per collection, read once the launched list is known.
   useEffect(() => {
-    if (!genesisAddress) return;
+    void reload(false);
+  }, [reload]);
+
+  // Owner counts for the first collections small enough to scan exactly.
+  useEffect(() => {
+    if (!collections) return;
     let cancelled = false;
-    const targets: Address[] = [
-      genesisAddress,
-      ...launched.map((c) => c.address as Address),
-    ];
-    (async () => {
-      for (const address of targets) {
+    const targets = collections
+      .filter((c) => c.totalSupply <= OWNER_SCAN_LIMIT)
+      .slice(0, MAX_OWNER_SCANS);
+    setOwnersPending(new Set(targets.map((c) => c.address.toLowerCase())));
+    void (async () => {
+      for (const info of targets) {
         try {
-          // Genesis owners reuse the shared exact-scan cache when possible;
-          // fetchOwners needs the minted count first, so read it here.
-          let info: { minted?: number; owners?: number };
-          if (address.toLowerCase() === genesisAddress.toLowerCase()) {
-            const minted = Number(
-              await publicClient.readContract({
-                address,
-                abi: qimisyuCollectionAbi,
-                functionName: "totalMinted",
-              }),
+          const owners = await fetchOwnerCount(info);
+          if (!cancelled && owners !== undefined) {
+            setOwnersByAddress((prev) =>
+              new Map(prev).set(info.address.toLowerCase(), owners),
             );
-            if (minted <= OWNER_SCAN_LIMIT) {
-              const owners = await fetchOwners(minted);
-              info = { minted, owners: holdersFromOwners(owners).length };
-            } else if (activity) {
-              info = {
-                minted,
-                owners: holdersFromOwners(ownersFromActivity(activity)).length,
-              };
-            } else {
-              info = { minted };
-            }
-          } else {
-            info = await fetchMintedAndOwners(address);
-          }
-          if (!cancelled) {
-            setChainInfo((prev) => new Map(prev).set(address.toLowerCase(), info));
           }
         } catch {
-          // Card keeps "—" for minted/owners; other stats still show.
+          // Owners stays "—" for this card; other stats still show.
+        } finally {
+          if (!cancelled) {
+            setOwnersPending((prev) => {
+              const next = new Set(prev);
+              next.delete(info.address.toLowerCase());
+              return next;
+            });
+          }
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-    // activity only matters for the >500-minted fallback; re-running then is fine.
-  }, [genesisAddress, launched, activity]);
+  }, [collections]);
 
   const cards = useMemo<CardData[]>(() => {
-    if (!genesisAddress) return [];
-    const volumeFor = (address: Address) =>
-      activity
+    const query = search.trim().toLowerCase();
+    const filtered = (collections ?? []).filter(
+      (info) =>
+        !query ||
+        info.name.toLowerCase().includes(query) ||
+        info.symbol.toLowerCase().includes(query) ||
+        info.description.toLowerCase().includes(query),
+    );
+    const built = filtered.map((info): CardData => {
+      const s = collectionStats(stats, info.address);
+      const v = activity
         ? volumeStats(
             activity.filter(
-              (i) => i.collection.toLowerCase() === address.toLowerCase(),
+              (i) => i.collection.toLowerCase() === info.address.toLowerCase(),
             ),
           )
         : undefined;
-    const build = (
-      base: Omit<CardData, "floor" | "topOffer" | "listedCount" | "volume24h" | "totalVolume" | "owners" | "itemsMinted" | "statsError" | "activityError">,
-    ): CardData => {
-      const s = collectionStats(stats, base.address);
-      const v = volumeFor(base.address);
-      const info = chainInfo.get(base.address.toLowerCase());
       return {
-        ...base,
+        info,
+        yours: Boolean(
+          address && info.owner.toLowerCase() === address.toLowerCase(),
+        ),
         floor: s?.floor,
         topOffer: s?.bestOffer,
         listedCount: stats ? (s?.listedCount ?? 0) : undefined,
         volume24h: v?.volume24h,
         totalVolume: v?.totalVolume,
-        owners: info?.owners,
-        itemsMinted: info?.minted,
-        statsError,
-        activityError,
+        owners: ownersByAddress.get(info.address.toLowerCase()),
+        ownersLoading: ownersPending.has(info.address.toLowerCase()),
       };
-    };
-    const all: CardData[] = [
-      build({
-        key: "genesis",
-        name: GENESIS.name,
-        symbol: GENESIS.symbol,
-        address: genesisAddress,
-        href: `/collection/${GENESIS.slug}`,
-      }),
-      ...launched
-        .filter((c) => c.address.toLowerCase() !== genesisAddress.toLowerCase())
-        .map((c) =>
-          build({
-            key: c.address.toLowerCase(),
-            name: c.name,
-            symbol: c.symbol,
-            address: c.address as Address,
-            href: explorerAddressUrl(c.address),
-            external: true,
-            yours: true,
-            owner: c.owner,
-          }),
-        ),
-    ];
+    });
     if (tab === "trending") {
-      all.sort((a, b) => Number((b.volume24h ?? 0n) - (a.volume24h ?? 0n)));
+      built.sort((a, b) => {
+        const diff = (b.volume24h ?? 0n) - (a.volume24h ?? 0n);
+        return diff > 0n ? 1 : diff < 0n ? -1 : a.info.name.localeCompare(b.info.name);
+      });
     } else if (tab === "top-volume") {
-      all.sort((a, b) => Number((b.totalVolume ?? 0n) - (a.totalVolume ?? 0n)));
+      built.sort((a, b) => {
+        const diff = (b.totalVolume ?? 0n) - (a.totalVolume ?? 0n);
+        return diff > 0n ? 1 : diff < 0n ? -1 : a.info.name.localeCompare(b.info.name);
+      });
     }
-    return all;
-  }, [genesisAddress, launched, stats, activity, chainInfo, statsError, activityError, tab]);
-
-  const loading = statsLoading || activityLoading;
+    return built;
+  }, [collections, search, stats, activity, ownersByAddress, ownersPending, address, tab]);
 
   return (
     <section>
@@ -330,31 +297,73 @@ export function CollectionsDirectory() {
         <h1>Marketplace</h1>
       </div>
 
-      <div className="collection-tabs" role="tablist" aria-label="Collection sorting">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            className={`collection-tab${tab === t.key ? " collection-tab-active" : ""}`}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
+      <div
+        style={{
+          display: "flex",
+          gap: 12,
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <div className="collection-tabs" role="tablist" aria-label="Collection sorting" style={{ margin: 0 }}>
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              role="tab"
+              aria-selected={tab === t.key}
+              className={`collection-tab${tab === t.key ? " collection-tab-active" : ""}`}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search collections"
+          aria-label="Search collections"
+          style={{ flex: "1 1 220px", maxWidth: 340 }}
+        />
+      </div>
+
+      {loading && collections === undefined ? (
+        <p className="muted">Loading…</p>
+      ) : error && collections === undefined ? (
+        <div className="card" style={{ marginTop: 18 }}>
+          <p style={{ marginTop: 0 }}>Collections are unavailable right now.</p>
+          <button className="btn" onClick={() => void reload(true)}>
+            Try again
           </button>
-        ))}
-      </div>
-
-      {loading && <p className="muted">Loading…</p>}
-      {(statsError || activityError) && (
-        <p className="notice">Some stats are unavailable right now.</p>
+        </div>
+      ) : (
+        <>
+          {(statsError || activityError) && (
+            <p className="notice">Some stats are unavailable right now.</p>
+          )}
+          {cards.length === 0 ? (
+            <p className="muted">
+              {search.trim()
+                ? `No collections match “${search.trim()}”.`
+                : "No collections yet."}
+            </p>
+          ) : (
+            <div className="directory-grid" style={{ marginTop: 18 }}>
+              {cards.map((card) => (
+                <CollectionCard
+                  key={card.info.address.toLowerCase()}
+                  card={card}
+                  statsLoading={statsLoading}
+                  statsError={statsError}
+                  activityLoading={activityLoading}
+                  activityError={activityError}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
-
-      <div className="directory-grid">
-        {cards.map((card) => (
-          <CollectionCard key={card.key} card={card} loading={loading} />
-        ))}
-      </div>
-
     </section>
   );
 }

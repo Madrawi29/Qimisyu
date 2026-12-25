@@ -25,6 +25,7 @@ import {
   type WalletClient,
 } from "viem";
 import { erc20Abi } from "./abis";
+import { friendlyError } from "./errors";
 import {
   QMS_CHAIN_ID,
   QMS_CHAIN_ID_HEX,
@@ -52,10 +53,16 @@ interface WalletState {
   chainId?: number;
   onQms: boolean;
   connecting: boolean;
+  /** Short, friendly, address-free message; the header shows it. */
   error?: string;
   balances?: Balances;
   walletClient?: WalletClient;
+  /** False once we know no injected wallet exists; true until checked. */
+  hasWallet: boolean;
   connect: () => Promise<void>;
+  disconnect: () => void;
+  clearError: () => void;
+  /** Never rejects: failures land in `error` for the header to show. */
   switchToQms: () => Promise<void>;
   refreshBalances: () => Promise<void>;
 }
@@ -74,8 +81,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [balances, setBalances] = useState<Balances | undefined>();
+  const [hasWallet, setHasWallet] = useState(true);
   const addressRef = useRef<Address | undefined>(undefined);
   addressRef.current = address;
+  const balanceSeqRef = useRef(0);
 
   const walletClient = useMemo<WalletClient | undefined>(() => {
     if (typeof window === "undefined" || !window.ethereum || !address) return undefined;
@@ -89,6 +98,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const refreshBalances = useCallback(async () => {
     const account = addressRef.current;
     if (!account) return;
+    const seq = ++balanceSeqRef.current;
     try {
       const [qms, usdc, usdt] = await Promise.all([
         publicClient.getBalance({ address: account }),
@@ -105,6 +115,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           args: [account],
         }),
       ]);
+      // Race guard: the account may have switched (or disconnected)
+      // while these reads were in flight — never show one wallet's
+      // balances under another.
+      if (seq !== balanceSeqRef.current) return;
+      if (addressRef.current?.toLowerCase() !== account.toLowerCase()) return;
       setBalances({
         qms: formatEther(qms),
         usdc: formatUnits(usdc, 6),
@@ -116,7 +131,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const switchToQms = useCallback(async () => {
-    if (!window.ethereum) return;
+    // Never rejects: every caller is a button handler, and an unhandled
+    // rejection would leave the user with no visible explanation.
+    if (typeof window === "undefined" || !window.ethereum) {
+      setError("No wallet found. Install MetaMask, Rabby or OKX Wallet, then try again.");
+      return;
+    }
+    setError(undefined);
     try {
       await window.ethereum.request({
         method: "wallet_switchEthereumChain",
@@ -124,7 +145,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       });
     } catch (err) {
       const code = (err as { code?: number })?.code;
-      if (code === 4902) {
+      if (code !== 4902) {
+        setError(friendlyError(err, "Could not switch to QMS Testnet. Please try again."));
+        return;
+      }
+      // Chain not added yet: add it (wallets switch to it on add).
+      try {
         await window.ethereum.request({
           method: "wallet_addEthereumChain",
           params: [
@@ -137,8 +163,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             },
           ],
         });
-      } else {
-        throw err;
+      } catch (addErr) {
+        setError(friendlyError(addErr, "Could not add QMS Testnet. Please try again."));
       }
     }
   }, []);
@@ -154,21 +180,61 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const accounts = (await window.ethereum.request({
         method: "eth_requestAccounts",
       })) as Address[];
+      if (!accounts[0]) {
+        setError("No account was shared by your wallet. Please try again.");
+        return;
+      }
       const chainHex = (await window.ethereum.request({ method: "eth_chainId" })) as string;
       setAddress(accounts[0]);
       setChainId(parseInt(chainHex, 16));
       if (parseInt(chainHex, 16) !== QMS_CHAIN_ID) {
-        await switchToQms().catch(() => undefined);
+        // Sets `error` itself if the switch is rejected; the header
+        // shows it next to the Switch button.
+        await switchToQms();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Wallet connection failed.");
+      setError(friendlyError(err, "Wallet connection failed. Please try again."));
     } finally {
       setConnecting(false);
     }
   }, [switchToQms]);
 
+  const disconnect = useCallback(() => {
+    // Injected wallets cannot be force-disconnected from a web page.
+    // Clear local state and best-effort revoke the account permission
+    // (supported by MetaMask; ignored where unsupported), so a reload
+    // does not silently reconnect where revoking works.
+    balanceSeqRef.current += 1;
+    setAddress(undefined);
+    setBalances(undefined);
+    setError(undefined);
+    if (typeof window !== "undefined" && window.ethereum) {
+      window.ethereum
+        .request({
+          method: "wallet_revokePermissions",
+          params: [{ eth_accounts: {} }],
+        } as never)
+        .catch(() => undefined);
+    }
+  }, []);
+
+  const clearError = useCallback(() => setError(undefined), []);
+
   useEffect(() => {
-    if (typeof window === "undefined" || !window.ethereum) return;
+    if (typeof window === "undefined") return;
+    if (!window.ethereum) {
+      // Some wallets inject late; re-check once on the EIP-6963-ish
+      // initialization event and after a short grace period.
+      setHasWallet(false);
+      const recheck = () => setHasWallet(Boolean(window.ethereum));
+      window.addEventListener("ethereum#initialized", recheck);
+      const timer = setTimeout(recheck, 1_500);
+      return () => {
+        window.removeEventListener("ethereum#initialized", recheck);
+        clearTimeout(timer);
+      };
+    }
+    setHasWallet(true);
     const eth = window.ethereum as EIP1193Provider & {
       on?: (event: string, handler: (...args: never[]) => void) => void;
       removeListener?: (event: string, handler: (...args: never[]) => void) => void;
@@ -186,8 +252,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       .then((hex) => setChainId(parseInt(hex as string, 16)))
       .catch(() => undefined);
 
-    const onAccounts = (accounts: Address[]) => setAddress(accounts[0]);
-    const onChain = (hex: string) => setChainId(parseInt(hex, 16));
+    const onAccounts = (accounts: Address[]) => {
+      balanceSeqRef.current += 1;
+      setBalances(undefined);
+      setError(undefined);
+      setAddress(accounts[0]);
+    };
+    const onChain = (hex: string) => {
+      const next = parseInt(hex, 16);
+      setChainId(next);
+      if (next === QMS_CHAIN_ID) setError(undefined);
+    };
     eth.on?.("accountsChanged", onAccounts as never);
     eth.on?.("chainChanged", onChain as never);
     return () => {
@@ -209,7 +284,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     error,
     balances,
     walletClient,
+    hasWallet,
     connect,
+    disconnect,
+    clearError,
     switchToQms,
     refreshBalances,
   };

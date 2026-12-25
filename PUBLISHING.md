@@ -1,0 +1,128 @@
+# PUBLISHING — Checklist publikasi QIMISYU untuk Mad
+
+Urutan di bawah adalah urutan aman. Jangan loncat ke pengumuman sebelum
+uji wallet sungguhan (langkah 8) lolos. Semua ini QMS **Testnet** —
+tidak ada dana asli yang terlibat.
+
+## 1. Push kode ke GitHub
+
+- [ ] `git status` bersih dari file yang tidak seharusnya ikut:
+      `.env.local`, `.env.deploy` dan file secret lain **tidak boleh**
+      ter-commit (sudah di-`.gitignore`, tapi cek sekali lagi).
+- [ ] `npx tsc --noEmit` lolos.
+- [ ] Push ke repo publik `Madrawi29/Qimisyu`, lalu pastikan Vercel
+      men-deploy commit terbaru dan situs live normal (Drops, Marketplace,
+      Swap quote jalan, Turnstile bisa dilewati).
+
+## 2. Deploy registry (QimisyuRegistry)
+
+Script sudah siap dan ownership langsung ke wallet Mad dari constructor
+(deployer throwaway tidak pernah memegang ownership):
+
+```bash
+npx hardhat compile
+node scripts/run-with-deploy-env.mjs npx tsx scripts/deploy-registry.ts
+```
+
+- [ ] Script lolos pre-flight (owner Genesis = wallet Mad) dan mencetak
+      alamat registry + tx deploy. Alamat juga tersimpan di
+      `/tmp/qimisyu-registry-address.txt`; script menolak jalan dua kali
+      selama file itu ada, jadi tidak bisa double-deploy tanpa sengaja.
+- [ ] Catat alamat registry-nya. **Jangan** edit `lib/config.ts` manual —
+      alamat masuk lewat env (langkah 3).
+
+## 3. Set env registry di Vercel + redeploy
+
+- [ ] Di Vercel → Project Settings → Environment Variables (Production):
+      `NEXT_PUBLIC_QIMISYU_REGISTRY=<alamat registry dari langkah 2>`
+- [ ] Redeploy production, lalu buka Marketplace: direktori koleksi
+      sekarang membaca registry (awalnya kosong selain Genesis setelah
+      langkah 4).
+
+## 4. Register + feature Genesis dari apps
+
+Hanya owner Genesis (wallet Mad / coobee) yang bisa register — memang
+begitu desainnya, tidak ada jalur istimewa:
+
+- [ ] Connect wallet Mad di apps, buka halaman koleksi Genesis, jalankan
+      **Register** (isi deskripsi + banner bila diminta), konfirmasi tx.
+- [ ] Jalankan **Feature** untuk Genesis (`setFeatured`), konfirmasi tx.
+- [ ] Cek Marketplace: Genesis tampil sebagai koleksi featured dari
+      registry, bukan lagi fallback lokal. Coba juga dari browser/incognito
+      lain untuk memastikan orang lain melihatnya.
+
+## 5. Verifikasi source di QMSScan
+
+- [ ] **Registry**: verifikasi dengan constructor arg = wallet Mad
+      (siap di `scripts/verify-args-registry.ts`; isi alamat registry
+      hasil deploy saat submit).
+- [ ] **Profiles**: verifikasi tanpa constructor args
+      (`scripts/verify-args-profiles.ts`); kontraknya sudah live, source
+      belum terverifikasi.
+- [ ] Buka tab Code kedua kontrak di QMSScan dan pastikan source tampil
+      (bukan hanya bytecode). Genesis + Marketplace sudah terverifikasi
+      sebelumnya.
+
+## 6. Cek pasangan Turnstile
+
+- [ ] Di Vercel ada **keduanya**: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dan
+      `TURNSTILE_SECRET_KEY` dari widget yang sama. Site key tanpa secret
+      = gate gagal tertutup (pengunjung tidak bisa masuk); secret tanpa
+      site key = tidak ada gate.
+- [ ] Hostname widget di dashboard Cloudflare mencakup domain yang live
+      (`qimisyu.vercel.app`, plus domain sendiri bila langkah 7 diambil).
+      Token dari hostname lain ditolak server.
+- [ ] Uji dari incognito: gate muncul, lolos sekali, lalu masuk. Matikan
+      jaringan sebentar / blokir script untuk memastikan tombol
+      **Try again** muncul, bukan stuck.
+
+## 7. Domain sendiri (opsional)
+
+- [ ] Beli/pakai domain, arahkan ke Vercel, tunggu SSL aktif.
+- [ ] Tambahkan hostname baru ke widget Turnstile (langkah 6) **sebelum**
+      mengumumkannya.
+- [ ] Set `NEXT_PUBLIC_SITE_URL=https://<domain>` di Vercel + redeploy
+      (metadata, OpenGraph, robots, sitemap ikut pindah).
+- [ ] Peringatan phishing MetaMask bisa muncul lagi di domain baru —
+      lihat langkah 9.
+
+## 8. Uji wallet sungguhan (Coobee + satu wallet lain)
+
+Jalankan persis seperti pengguna baru, catat tx yang gagal:
+
+- [ ] Wallet lain: connect → switch/add QMS Testnet → ambil test QMS dari
+      faucet eksternal → swap QMS → test USDC → swap balik sebagian.
+- [ ] Coobee: **Launch** koleksi kecil dengan metadata IPFS asli →
+      wallet lain mint dari koleksi itu → metadata/art tampil.
+- [ ] Wallet lain list NFT-nya → Coobee buy → cek kepemilikan pindah.
+- [ ] Coobee make offer ke NFT wallet lain → wallet lain accept offer.
+      Ulangi sekali dengan cancel offer dan cancel listing.
+- [ ] Profil: pasang nama + avatar, buka `/user/<nama>` dari incognito
+      (tanpa alamat wallet tampil), cek lonceng notifikasi.
+- [ ] HP: buka semua menu dari bottom navigation, tabel activity tidak
+      scroll menyamping, modal item nyaman ditutup.
+- [ ] Disconnect wallet dari header, lalu connect lagi.
+
+## 9. Laporan false positive MetaMask
+
+- [ ] Draf laporan sudah disiapkan di luar repo
+      (`workspace/proactivity/qimisyu-metamask-false-positive/DRAFT.md`,
+      termasuk preseden quoridge.xyz dan teks issue GitHub siap
+      copy-paste). **Belum disubmit — keputusan Mad.**
+- [ ] Bila Mad setuju: submit ke Blockaid + allowlist MetaMask
+      (eth-phishing-detect), lalu pantau statusnya. Sambil menunggu,
+      pengguna yang kena peringatan diarahkan memverifikasi alamat
+      kontrak di QMSScan sebelum lanjut.
+
+## 10. Pengumuman
+
+- [ ] Tulis pengumuman singkat: apa itu QIMISYU, link live, menu utama
+      (Drops, Launchpad, Launch, Marketplace, Swap, Profile), cara mulai
+      (faucet test QMS → connect → mint/launch).
+- [ ] Sertakan peringatan testnet apa adanya: token tidak bernilai,
+      kontrak belum diaudit, jangan kirim dana asli, jangan bagikan
+      seed phrase.
+- [ ] Jangan klaim "anti-kuantum penuh" — positioning-nya
+      **quantum-ready**.
+- [ ] Pantau jam pertama: gate Turnstile, quote swap, mint Genesis,
+      dan notifikasi offer/penjualan.

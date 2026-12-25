@@ -1,29 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
- * Security check gate, Cloudflare-style: visitors pass a browser check
- * before entering the app.
+ * Entry check (Cloudflare Turnstile).
  *
- * - If NEXT_PUBLIC_TURNSTILE_SITE_KEY is set (free site key from the owner's
- *   Cloudflare dashboard, Turnstile), the real Cloudflare Turnstile widget
- *   is used and its token is validated server-side via /api/turnstile
- *   (which needs TURNSTILE_SECRET_KEY in the server environment). The
- *   browser callback alone is never trusted.
- * - Otherwise a built-in browser check runs (JS execution, webdriver flag,
- *   canvas, timing). It stops naive bots/scrapers, but it is NOT Cloudflare;
- *   set the Turnstile key for the real thing.
- * Passing is remembered for the browser session.
+ * - No NEXT_PUBLIC_TURNSTILE_SITE_KEY: the gate is off and content renders
+ *   immediately — a missing key must never lock visitors out (local dev,
+ *   previews). Production sets the site key AND the server secret together.
+ * - Site key set: the real Turnstile widget runs and its token is validated
+ *   server-side via /api/turnstile (fail-closed there when the secret is
+ *   configured). The browser callback alone is never trusted.
+ * - Script load failure, timeout, token expiry or a failed validation all
+ *   land on a "Try again" state that re-renders the widget in place — no
+ *   manual reload, never stuck on "Checking…" forever.
+ *
+ * Passing is remembered for the browser session. This only reduces
+ * automated traffic; it is not a guarantee against bots.
  */
 
 const SESSION_KEY = "qimisyu-security-passed";
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const SCRIPT_TIMEOUT_MS = 15_000;
+const VERIFY_TIMEOUT_MS = 15_000;
 
 declare global {
   interface Window {
     turnstile?: {
-      render: (el: HTMLElement, opts: Record<string, unknown>) => void;
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      reset: (widgetId?: string) => void;
+      remove: (widgetId?: string) => void;
     };
     onQimisyuTurnstile?: () => void;
   }
@@ -31,86 +37,133 @@ declare global {
 
 type Phase = "checking" | "passed" | "failed";
 
+function sessionPassed(): boolean {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function SecurityGate({ children }: { children: ReactNode }) {
-  const [phase, setPhase] = useState<Phase>("checking");
+  // No site key -> no gate at all. Session pass is checked in an effect
+  // (sessionStorage is client-only), so a returning visitor may briefly
+  // see the check screen; that is preferable to a hydration mismatch.
+  const [phase, setPhase] = useState<Phase>(TURNSTILE_SITE_KEY ? "checking" : "passed");
+  const [attempt, setAttempt] = useState(0);
   const widgetRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<string | undefined>(undefined);
+  const runRef = useRef(0);
+
+  const pass = useCallback(() => {
+    try {
+      sessionStorage.setItem(SESSION_KEY, "1");
+    } catch {
+      // storage blocked; still let this visit through
+    }
+    setPhase("passed");
+  }, []);
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(SESSION_KEY) === "1") {
-        setPhase("passed");
-        return;
-      }
-    } catch {
-      // storage blocked; run the check anyway
+    if (!TURNSTILE_SITE_KEY) return;
+    if (sessionPassed()) {
+      setPhase("passed");
+      return;
     }
 
-    const pass = () => {
-      try {
-        sessionStorage.setItem(SESSION_KEY, "1");
-      } catch {
-        // non-fatal
-      }
-      setPhase("passed");
+    const run = ++runRef.current;
+    const stale = () => runRef.current !== run;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
+    const fail = () => {
+      if (stale()) return;
+      if (timeout) clearTimeout(timeout);
+      setPhase("failed");
     };
 
-    if (TURNSTILE_SITE_KEY) {
-      window.onQimisyuTurnstile = () => {
-        if (widgetRef.current && window.turnstile) {
-          window.turnstile.render(widgetRef.current, {
-            sitekey: TURNSTILE_SITE_KEY,
-            theme: "dark",
-            callback: (token: string) => {
-              fetch("/api/turnstile", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ token }),
-              })
-                .then(async (res) => {
-                  const data = (await res.json().catch(() => null)) as {
-                    success?: boolean;
-                  } | null;
-                  if (res.ok && data?.success === true) pass();
-                  else setPhase("failed");
-                })
-                .catch(() => setPhase("failed"));
-            },
-            "error-callback": () => setPhase("failed"),
-            "expired-callback": () => setPhase("failed"),
-          });
+    const verify = (token: string) => {
+      const controller = new AbortController();
+      const verifyTimer = setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS);
+      fetch("/api/turnstile", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token }),
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          const data = (await res.json().catch(() => null)) as {
+            success?: boolean;
+          } | null;
+          if (stale()) return;
+          if (res.ok && data?.success === true) pass();
+          else fail();
+        })
+        .catch(() => fail())
+        .finally(() => clearTimeout(verifyTimer));
+    };
+
+    const renderWidget = () => {
+      if (stale() || !widgetRef.current || !window.turnstile) return;
+      if (timeout) clearTimeout(timeout);
+      // Fresh container contents for every attempt (retry after expiry /
+      // error must not stack widgets).
+      if (widgetIdRef.current) {
+        try {
+          window.turnstile.remove(widgetIdRef.current);
+        } catch {
+          // widget already gone
         }
-      };
+        widgetIdRef.current = undefined;
+      }
+      widgetRef.current.innerHTML = "";
+      try {
+        widgetIdRef.current = window.turnstile.render(widgetRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: "dark",
+          callback: verify,
+          // Expired token: reset in place so a fresh token is issued
+          // without reloading the page.
+          "expired-callback": () => {
+            if (stale()) return;
+            try {
+              window.turnstile?.reset(widgetIdRef.current);
+            } catch {
+              fail();
+            }
+          },
+          "error-callback": fail,
+          "timeout-callback": fail,
+        });
+      } catch {
+        fail();
+      }
+    };
+
+    // If the script never loads (offline, blocked, CDN hiccup), offer a
+    // retry instead of spinning forever.
+    timeout = setTimeout(fail, SCRIPT_TIMEOUT_MS);
+
+    if (window.turnstile) {
+      renderWidget();
+    } else {
+      window.onQimisyuTurnstile = renderWidget;
       const script = document.createElement("script");
       script.src =
         "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onQimisyuTurnstile";
       script.async = true;
+      script.onerror = fail;
       document.head.appendChild(script);
-      return;
     }
 
-    // Built-in browser check.
-    const started = performance.now();
-    const timer = setTimeout(() => {
-      const nav = navigator as Navigator & { webdriver?: boolean };
-      let canvasOk = false;
-      try {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.fillText("qimisyu", 2, 2);
-          canvasOk = canvas.toDataURL().length > 100;
-        }
-      } catch {
-        canvasOk = false;
-      }
-      const elapsed = performance.now() - started;
-      const looksHuman =
-        !nav.webdriver && canvasOk && elapsed >= 900 && typeof window !== "undefined";
-      if (looksHuman) pass();
-      else setPhase("failed");
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, []);
+    return () => {
+      if (timeout) clearTimeout(timeout);
+    };
+  }, [attempt, pass]);
+
+  const retry = () => {
+    setPhase("checking");
+    setAttempt((n) => n + 1);
+  };
 
   if (phase === "passed") return <>{children}</>;
 
@@ -122,19 +175,15 @@ export function SecurityGate({ children }: { children: ReactNode }) {
         <h1 className="sec-title">QIMISYU</h1>
         {phase === "checking" ? (
           <>
-            <p className="muted">Checking your browser…</p>
-            {TURNSTILE_SITE_KEY ? (
-              <div ref={widgetRef} className="sec-widget" />
-            ) : (
-              <p aria-label="checking" className="sec-check">
-                🛡️
-              </p>
-            )}
+            <p className="muted">Quick check before you enter…</p>
+            <div ref={widgetRef} className="sec-widget" />
           </>
         ) : (
           <>
-            <p className="error">Security check failed. Try another browser, then reload.</p>
-            <button className="btn btn-primary" onClick={() => window.location.reload()}>
+            <p className="error" role="alert">
+              The check could not finish. Check your connection and try again.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={retry}>
               Try again
             </button>
           </>

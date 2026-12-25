@@ -5,8 +5,8 @@ import {
   refreshActivity,
   type ActivityItem,
 } from "./activity";
+import { collectionHref, fetchCollections, type CollectionInfo } from "./collections";
 import { QIMISYU_CONTRACTS } from "./config";
-import { DEMO_NFTS } from "./demo";
 import { formatQms } from "./marketStats";
 
 /**
@@ -44,8 +44,8 @@ export interface AppNotification {
   title: string;
   /**
    * Detail line. May contain "{counterparty}", replaced by the UI with
-   * the counterparty's profile name (never their address when a name
-   * exists; short address only as the no-name fallback).
+   * the counterparty's profile name, or "Collector" when they have no
+   * name — never a wallet address.
    */
   detail: string;
   /** The other wallet involved, when there is one. */
@@ -71,18 +71,19 @@ export const NOTIFICATION_ICON: Record<NotificationKind, string> = {
   "profile-updated": "👤",
 };
 
-const COLLECTION_HREF = "/collection/qimisyu-genesis";
 const MAX_NOTIFICATIONS = 100;
 
-function itemName(item: ActivityItem): string {
-  const genesis = QIMISYU_CONTRACTS.genesisCollection;
-  if (genesis && item.collection.toLowerCase() === genesis.toLowerCase()) {
-    return (
-      DEMO_NFTS.find((n) => BigInt(n.tokenId) === item.tokenId)?.name ??
-      `Qimisyu Genesis #${item.tokenId}`
-    );
-  }
-  return `NFT #${item.tokenId}`;
+/**
+ * Token display name from its own collection ("Coobee #7"), never a
+ * hardcoded Genesis name. Collections outside the directory (not in
+ * the registry / this browser) fall back to a neutral "NFT #id".
+ */
+function itemName(
+  item: ActivityItem,
+  collectionsByAddress: Map<string, CollectionInfo>,
+): string {
+  const collection = collectionsByAddress.get(item.collection.toLowerCase());
+  return collection ? `${collection.name} #${item.tokenId}` : `NFT #${item.tokenId}`;
 }
 
 function priceSuffix(item: ActivityItem): string {
@@ -102,7 +103,11 @@ export function deriveNotifications(
   items: ActivityItem[],
   address: string,
   profileEvents: ProfileEvent[] = [],
+  collections: CollectionInfo[] = [],
 ): AppNotification[] {
+  const collectionsByAddress = new Map(
+    collections.map((c) => [c.address.toLowerCase(), c]),
+  );
   const me = address.toLowerCase();
   const isMe = (a?: string) => Boolean(a && a.toLowerCase() === me);
   const chronological = [...items].sort(
@@ -126,12 +131,15 @@ export function deriveNotifications(
       counterparty,
       timestamp: item.timestamp,
       txHash: item.txHash,
-      href: COLLECTION_HREF,
+      href: collectionHref(item.collection),
     });
   };
 
   for (const item of chronological) {
-    const name = itemName(item);
+    const name = itemName(item, collectionsByAddress);
+    // Ownership is per collection: token #7 exists in every collection,
+    // so the replay map must key on collection + tokenId.
+    const ownerKey = `${item.collection.toLowerCase()}:${item.tokenId}`;
     const price = priceSuffix(item);
     switch (item.type) {
       case "mint":
@@ -172,7 +180,7 @@ export function deriveNotifications(
       case "offer":
         if (isMe(item.from)) {
           push(item, "offer-made", "Offer sent", `You offered ${formatQms(item.priceWei ?? 0n)} QMS on ${name}.`);
-        } else if (owners.get(item.tokenId.toString()) === me) {
+        } else if (owners.get(ownerKey) === me) {
           push(
             item,
             "offer-received",
@@ -198,7 +206,7 @@ export function deriveNotifications(
       (item.type === "mint" || item.type === "transfer" || item.type === "sale" || item.type === "offer-accepted") &&
       item.to
     ) {
-      owners.set(item.tokenId.toString(), item.to.toLowerCase());
+      owners.set(ownerKey, item.to.toLowerCase());
     }
   }
 
@@ -301,9 +309,17 @@ export async function fetchNotifications(
   address: string,
   force = false,
 ): Promise<AppNotification[]> {
+  // Directory first: its addresses guarantee mint/transfer history for
+  // the user's own collections is included in the activity scan, and
+  // its names label tokens. A directory hiccup must not hide
+  // notifications, it only degrades names to "NFT #id".
+  const collections = await fetchCollections().catch(
+    () => [] as CollectionInfo[],
+  );
+  const addresses = collections.map((c) => c.address);
   const [items, profileEvents] = await Promise.all([
-    force ? refreshActivity() : fetchActivity(),
+    force ? refreshActivity(addresses) : fetchActivity(addresses),
     fetchProfileEvents(force).catch(() => [] as ProfileEvent[]),
   ]);
-  return deriveNotifications(items, address, profileEvents);
+  return deriveNotifications(items, address, profileEvents, collections);
 }
