@@ -13,8 +13,28 @@
  * failures) and concurrent requests for the same token share one fetch.
  */
 
-/** Public IPFS gateway, same one lib/profiles.ts uses for avatars. */
-export const IPFS_GATEWAY = "https://ipfs.io/ipfs/";
+/**
+ * Public IPFS gateways, fastest/most reliable first. ipfs.io rate-limits
+ * (HTTP 429) under collection grids, so Pinata's public gateway leads and
+ * the others are fallbacks for image loading.
+ */
+export const IPFS_GATEWAYS = [
+  "https://gateway.pinata.cloud/ipfs/",
+  "https://dweb.link/ipfs/",
+  "https://ipfs.io/ipfs/",
+] as const;
+export const IPFS_GATEWAY = IPFS_GATEWAYS[0];
+
+/** Alternate gateway URLs for an ipfs gateway URL, for <img> onError retry. */
+export function ipfsGatewayFallbacks(url: string): string[] {
+  for (const gateway of IPFS_GATEWAYS) {
+    if (url.startsWith(gateway)) {
+      const path = url.slice(gateway.length);
+      return IPFS_GATEWAYS.filter((g) => g !== gateway).map((g) => `${g}${path}`);
+    }
+  }
+  return [];
+}
 
 const FETCH_TIMEOUT_MS = 8_000;
 const PROBE_TIMEOUT_MS = 12_000; // a cold gateway can be slow on first hit

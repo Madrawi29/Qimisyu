@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ipfsGatewayFallbacks } from "@/lib/metadata";
 
 /**
  * Token artwork. With `imageUrl` (real metadata image) it renders that
@@ -26,19 +27,23 @@ export function NftArt({
   /** Accessible name; defaults to the Genesis item name. */
   label?: string;
 }) {
-  const [failedSrc, setFailedSrc] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => setAttempt(0), [imageUrl]);
   const palette = [222, 265, 330, 190];
   const resolvedHue = palette[Math.abs(hue ?? tokenId) % palette.length];
   const alt = label ?? `Qimisyu Genesis #${tokenId}`;
+  const sources = imageUrl ? [imageUrl, ...ipfsGatewayFallbacks(imageUrl)] : [];
+  const src = sources[attempt];
 
-  if (imageUrl && failedSrc !== imageUrl) {
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={imageUrl}
+        key={src}
+        src={src}
         alt={alt}
         loading="lazy"
-        onError={() => setFailedSrc(imageUrl)}
+        onError={() => setAttempt((value) => value + 1)}
         style={{
           display: "block",
           width: size,

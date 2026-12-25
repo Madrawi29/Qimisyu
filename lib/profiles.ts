@@ -169,7 +169,7 @@ export function fallbackAvatarDataUri(seed: string): string {
   );
 }
 
-const IPFS_GATEWAY = "https://ipfs.io/ipfs/";
+const IPFS_GATEWAY = "https://gateway.pinata.cloud/ipfs/";
 
 /** Turn an ipfs:// URI or bare CID into an https gateway URL. */
 export function ipfsToHttps(value: string): string {
