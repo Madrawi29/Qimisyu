@@ -15,7 +15,9 @@ import type { Address } from "viem";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { nftFor } from "@/components/CollectionPanels";
 import { CollectionArt, collectionHue } from "@/components/LaunchDashboard";
+import { ItemModal } from "@/components/ItemModal";
 import { NftArt } from "@/components/NftArt";
+import type { CollectionItem } from "@/components/NftCard";
 import { UserAvatar } from "@/components/UserBadge";
 import { qimisyuCollectionAbi } from "@/lib/abis";
 import {
@@ -319,8 +321,21 @@ function itemDisplayName(
   return `${collection?.name ?? "Collection"} #${tokenId}`;
 }
 
+interface SelectedProfileItem {
+  collectionAddress: Address;
+  collectionName: string;
+  baseURI?: string;
+  item: CollectionItem;
+}
+
+function hueFor(collectionAddress: Address, tokenId: number): number {
+  return isGenesis(collectionAddress)
+    ? nftFor(tokenId).hue
+    : (collectionHue(collectionAddress) + tokenId * 47) % 360;
+}
+
 function ItemCard({
-  href,
+  onSelect,
   name,
   collectionName,
   imageUrl,
@@ -329,7 +344,7 @@ function ItemCard({
   priceLine,
   offerLine,
 }: {
-  href: string;
+  onSelect: () => void;
   name: string;
   collectionName: string;
   imageUrl?: string;
@@ -339,7 +354,7 @@ function ItemCard({
   offerLine?: string;
 }) {
   return (
-    <Link href={href} className="nft-card" style={{ display: "block", color: "inherit" }}>
+    <button type="button" onClick={onSelect} className="nft-card" style={{ display: "block", width: "100%", color: "inherit" }}>
       <div className="nft-art">
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -358,7 +373,7 @@ function ItemCard({
         <div className="nft-price">{priceLine}</div>
         {offerLine && <div className="nft-best-offer">{offerLine}</div>}
       </div>
-    </Link>
+    </button>
   );
 }
 
@@ -367,11 +382,13 @@ export function OwnedItemCard({
   stats,
   statsLoading,
   statsError,
+  onSelect,
 }: {
   item: OwnedItem;
   stats: Map<string, CollectionStats> | undefined;
   statsLoading: boolean;
   statsError: boolean;
+  onSelect: (selected: SelectedProfileItem) => void;
 }) {
   const token = stats
     ?.get(item.collection.address.toLowerCase())
@@ -387,16 +404,30 @@ export function OwnedItemCard({
         : "Not listed";
   return (
     <ItemCard
-      href={collectionHref(item.collection)}
+      onSelect={() =>
+        onSelect({
+          collectionAddress: item.collection.address,
+          collectionName: item.collection.name,
+          baseURI: item.collection.baseURI || undefined,
+          item: {
+            tokenId: item.tokenId,
+            name: itemDisplayName(item.collection, item.tokenId, item.metadata),
+            imageUrl: item.metadata?.imageUrl,
+            hue: hueFor(item.collection.address, item.tokenId),
+            traits:
+              item.metadata?.attributes.map((a) => ({
+                type: a.trait_type,
+                value: String(a.value),
+              })) ??
+              (isGenesis(item.collection.address) ? nftFor(item.tokenId).traits : []),
+          },
+        })
+      }
       name={itemDisplayName(item.collection, item.tokenId, item.metadata)}
       collectionName={item.collection.name}
       imageUrl={item.metadata?.imageUrl}
       tokenId={item.tokenId}
-      hue={
-        isGenesis(item.collection.address)
-          ? nftFor(item.tokenId).hue
-          : (collectionHue(item.collection.address) + item.tokenId * 47) % 360
-      }
+      hue={hueFor(item.collection.address, item.tokenId)}
       priceLine={priceLine}
       offerLine={
         !statsLoading && !statsError && token?.bestOffer !== undefined
@@ -410,21 +441,34 @@ export function OwnedItemCard({
 export function MarketEntryCard({
   entry,
   kind,
+  onSelect,
 }: {
   entry: MarketEntry;
   kind: "listing" | "offer";
+  onSelect: (selected: SelectedProfileItem) => void;
 }) {
   return (
     <ItemCard
-      href={collectionHref(entry.collectionAddress)}
+      onSelect={() =>
+        onSelect({
+          collectionAddress: entry.collectionAddress,
+          collectionName: entry.collection?.name ?? "Collection",
+          baseURI: entry.collection?.baseURI || undefined,
+          item: {
+            tokenId: entry.tokenId,
+            name: itemDisplayName(entry.collection, entry.tokenId),
+            hue: hueFor(entry.collectionAddress, entry.tokenId),
+            traits:
+              entry.collection && isGenesis(entry.collection.address)
+                ? nftFor(entry.tokenId).traits
+                : [],
+          },
+        })
+      }
       name={itemDisplayName(entry.collection, entry.tokenId)}
       collectionName={entry.collection?.name ?? "Collection"}
       tokenId={entry.tokenId}
-      hue={
-        entry.collection && isGenesis(entry.collection.address)
-          ? nftFor(entry.tokenId).hue
-          : (collectionHue(entry.collectionAddress) + entry.tokenId * 47) % 360
-      }
+      hue={hueFor(entry.collectionAddress, entry.tokenId)}
       priceLine={`${kind === "listing" ? "Listed" : "Your offer"} ${formatQms(entry.amountWei)} QMS`}
     />
   );
@@ -492,6 +536,7 @@ export function OwnedItemsSection({
   owned: OwnedCollectionsState;
   statsState: LiveMarketStatsState;
 }) {
+  const [selected, setSelected] = useState<SelectedProfileItem | null>(null);
   return (
     <section className="section">
       <div className="section-head">
@@ -527,6 +572,7 @@ export function OwnedItemsSection({
                 stats={statsState.stats}
                 statsLoading={statsState.loading}
                 statsError={statsState.error}
+                onSelect={setSelected}
               />
             ))}
           </div>
@@ -536,6 +582,19 @@ export function OwnedItemsSection({
             </p>
           )}
         </>
+      )}
+      {selected && (
+        <ItemModal
+          item={selected.item}
+          collection={selected.collectionAddress}
+          collectionName={selected.collectionName}
+          baseURI={selected.baseURI}
+          onClose={() => setSelected(null)}
+          onTraded={() => {
+            owned.retry();
+            statsState.retry();
+          }}
+        />
       )}
     </section>
   );
@@ -550,6 +609,7 @@ export function ListedOffersSection({
   offers: MarketEntry[];
   statsState: LiveMarketStatsState;
 }) {
+  const [selected, setSelected] = useState<SelectedProfileItem | null>(null);
   return (
     <section className="section">
       <div className="section-head">
@@ -578,6 +638,7 @@ export function ListedOffersSection({
                 key={`listing-${entry.collectionAddress.toLowerCase()}-${entry.tokenId}`}
                 entry={entry}
                 kind="listing"
+                onSelect={setSelected}
               />
             ))}
             {offers.map((entry) => (
@@ -585,10 +646,21 @@ export function ListedOffersSection({
                 key={`offer-${entry.collectionAddress.toLowerCase()}-${entry.tokenId}`}
                 entry={entry}
                 kind="offer"
+                onSelect={setSelected}
               />
             ))}
           </div>
         </>
+      )}
+      {selected && (
+        <ItemModal
+          item={selected.item}
+          collection={selected.collectionAddress}
+          collectionName={selected.collectionName}
+          baseURI={selected.baseURI}
+          onClose={() => setSelected(null)}
+          onTraded={() => statsState.retry()}
+        />
       )}
     </section>
   );
