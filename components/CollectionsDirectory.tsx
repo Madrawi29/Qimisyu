@@ -293,10 +293,6 @@ export function CollectionsDirectory() {
 
   return (
     <section>
-      <div className="collection-header">
-        <h1>Marketplace</h1>
-      </div>
-
       <div
         style={{
           display: "flex",

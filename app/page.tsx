@@ -230,9 +230,8 @@ export default function DropsPage() {
 
   return (
     <>
-      <section className="hero">
-        <h1>Drops on QIMISYU.</h1>
-        <div className="hero-actions">
+      <section className="hero" style={{ paddingTop: 0 }}>
+        <div className="hero-actions" style={{ marginTop: 0 }}>
           <a className="btn btn-primary" href="#live-drops">
             View live drops
           </a>
@@ -245,7 +244,7 @@ export default function DropsPage() {
         </div>
       </section>
 
-      <section className="section" id="live-drops">
+      <section className="section" id="live-drops" style={{ marginTop: 36 }}>
         <div className="section-head">
           <h2>Live Drops</h2>
           <span style={{ display: "inline-flex", gap: 14, alignItems: "center" }}>
@@ -256,7 +255,6 @@ export default function DropsPage() {
             >
               Refresh
             </button>
-            <Link href="/launchpad">Open launchpad →</Link>
           </span>
         </div>
         {loading && collections === undefined ? (

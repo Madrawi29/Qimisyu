@@ -9,7 +9,6 @@ import { useWallet } from "@/lib/wallet";
 
 const NAV = [
   { href: "/", label: "Drops", icon: "M12 3c4 5 6 8 6 11a6 6 0 1 1-12 0c0-3 2-6 6-11Z" },
-  { href: "/launchpad", label: "Launchpad", icon: "M5 19c5 0 9-2 11-6l3-8-8 3c-4 2-6 6-6 11Zm0 0-2 2" },
   { href: "/launch", label: "Launch", icon: "M12 5v14M5 12h14" },
   { href: "/marketplace", label: "Marketplace", shortLabel: "Market", icon: "M4 4h16v16H4zM12 4v16M4 12h16" },
   { href: "/swap", label: "Swap", icon: "M7 7h11l-3-3M17 17H6l3 3" },

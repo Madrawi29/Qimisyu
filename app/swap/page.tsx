@@ -233,10 +233,6 @@ export default function SwapPage() {
 
   return (
     <div className="swap-wrap">
-      <section className="hero" style={{ textAlign: "center", margin: "0 auto" }}>
-        <h1>Swap</h1>
-      </section>
-
       <div className="swap-box">
         <div className="swap-label-row">
           <label className="swap-label" htmlFor="amount-in">
