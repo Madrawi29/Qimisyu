@@ -58,10 +58,10 @@ export function NftArt({
         <radialGradient id={`${id}-bg`} cx="50%" cy="38%" r="80%">
           <stop offset="0%" stopColor={`hsl(${resolvedHue} 95% 92%)`} />
           <stop offset="55%" stopColor={`hsl(${(resolvedHue + 40) % 360} 90% 84%)`} />
-          <stop offset="100%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#fff8ec" />
         </radialGradient>
         <radialGradient id={`${id}-core`} cx="42%" cy="38%" r="70%">
-          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="0%" stopColor="#fff8ec" />
           <stop offset="35%" stopColor={`hsl(${resolvedHue} 95% 76%)`} />
           <stop offset="100%" stopColor={`hsl(${(resolvedHue + 70) % 360} 90% 58%)`} />
         </radialGradient>
