@@ -61,6 +61,12 @@ export function GET() {
         </div>
       </div>
     ),
-    { width: 1680, height: 720 },
+    {
+      width: 1680,
+      height: 720,
+      headers: {
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    },
   );
 }
