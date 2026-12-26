@@ -12,7 +12,7 @@ const GITHUB_URL = "https://github.com/Madrawi29/Qimisyu";
 const DISCORD_URL = "https://discord.com/invite/qmsnetwork";
 const QMSSCAN_URL = "https://testnet.qmsscan.io";
 
-/** Origami sleeping cat (Mad's logo), recolored pink/cyan for the hero. */
+/** Origami sleeping cat, recolored pink/cyan for the hero. */
 function OrigamiCat({ className }: { className?: string }) {
   return (
     <svg

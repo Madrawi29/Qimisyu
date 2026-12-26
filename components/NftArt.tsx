@@ -6,7 +6,7 @@ import { ipfsGatewayFallbacks } from "@/lib/metadata";
 /**
  * Token artwork. With `imageUrl` (real metadata image) it renders that
  * image, falling back to the deterministic generative art if the image
- * fails to load. Without it, the generative art is the honest
+ * fails to load. Without it, the generative art is the
  * placeholder (Genesis has no on-chain baseURI yet).
  *
  * Generative art: quantum theme, entangled rings + qubit core.

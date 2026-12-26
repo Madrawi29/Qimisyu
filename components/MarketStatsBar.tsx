@@ -4,7 +4,7 @@ import { formatQms, type MarketSummary } from "@/lib/marketStats";
 
 /**
  * OpenSea-style stats bar: floor price, best offer, listed and offer
- * counts, all from live on-chain state. Empty markets show an honest
+ * counts, all from live on-chain state. Empty markets show a
  * "No listings yet" / "No offers yet" instead of demo numbers.
  */
 export function MarketStatsBar({

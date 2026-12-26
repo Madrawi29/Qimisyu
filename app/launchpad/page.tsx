@@ -3,7 +3,7 @@
 /**
  * Launchpad: every collection from lib/collections.ts, mintable ones
  * first, with direct mint per collection. Sold out / allowlist /
- * paused / closed are labelled honestly and cannot be minted here.
+ * paused / closed are labelled and cannot be minted here.
  * No demo figures: loading and error states say so, with retry.
  */
 import Link from "next/link";

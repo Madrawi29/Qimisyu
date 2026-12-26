@@ -5,7 +5,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 // Social share card (Facebook / X / Telegram link previews).
-// Origami sleeping cat (variant 4, chosen by Mad); shapes match public/logo.svg.
+// Origami sleeping cat; shapes match public/logo.svg.
 export default function OpenGraphImage() {
   return new ImageResponse(
     (

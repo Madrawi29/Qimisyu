@@ -1,11 +1,7 @@
 import { createPublicClient, defineChain, http, type Address } from "viem";
 
-/**
- * Central QIMISYU configuration.
- * QMS Testnet facts verified 2026-12-21 (docs.qms.finance + on-chain checks).
- * Contract addresses live here / in env so a testnet reset only needs a
- * config change, not a code change.
- */
+// QMS Testnet config. Addresses default to the live deployment;
+// env vars override them after a testnet reset or redeploy.
 
 export const QMS_CHAIN_ID = 19480;
 export const QMS_CHAIN_ID_HEX = "0x4c18";
@@ -15,15 +11,7 @@ export const QMS_EXPLORER_URL = "https://testnet.qmsscan.io";
 export const QMS_FAUCET_URL = "https://faucet.testnet.qms.finance";
 export const QWAP_APP_URL = "https://testnet.qwap.xyz/";
 
-/**
- * Privy App ID (public identifier, safe in the frontend — the Privy app
- * secret must NEVER be added here or anywhere client-side). Mad's app
- * is the default, same pattern as the contract addresses below, so no
- * Vercel env is needed; NEXT_PUBLIC_PRIVY_APP_ID still overrides it.
- * Dashboard setup Mad still owns: enable Email/Google/Wallet login,
- * embedded Ethereum wallets, and allowed origins
- * https://qimisyu.vercel.app + http://localhost:3000 (see PUBLISHING.md).
- */
+// Privy App ID is public. The app secret never goes in the frontend.
 export const PRIVY_APP_ID =
   process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim() || "cmy2xnaqo00ub0glbiw9bwuu5";
 export const PRIVY_ENABLED = Boolean(PRIVY_APP_ID);

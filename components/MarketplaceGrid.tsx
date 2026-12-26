@@ -61,7 +61,7 @@ const PAGE_SIZE = 60;
  * Generic collection page for any QIMISYU collection (Genesis slug or
  * contract address route). Resolves the collection client-side so
  * registry/local metadata is included; unknown collections get an
- * honest empty state, never invented data.
+ * empty state, never invented data.
  */
 export function MarketplaceGrid({ address }: { address: Address }) {
   const [info, setInfo] = useState<CollectionInfo>();
@@ -691,7 +691,7 @@ interface MintLive {
 
 /**
  * Generic mint panel: phase/paused/supply/price/max-per-wallet all read
- * from the collection contract. Allowlist phase is honestly disabled
+ * from the collection contract. Allowlist phase is disabled
  * (no proof service yet). The per-wallet check uses balanceOf as an
  * approximation of already-minted count — transfers can shift it, and
  * the contract remains the final word.

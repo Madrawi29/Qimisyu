@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 // Privy Home app icon (dashboard asks for a 1:1 PNG upload).
-// Cat only, no text. Origami sleeping cat (variant 4, chosen by Mad);
+// Cat only, no text. Origami sleeping cat;
 // shapes match public/logo.svg. Transparent background with safe
 // padding so the cat is never clipped by rounded icon masks.
 export function GET() {

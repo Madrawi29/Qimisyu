@@ -11,7 +11,7 @@ const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
  * Collection routes: the Genesis slug, or any collection contract
  * address (registry, locally launched, or a shared direct link).
  * Anything else is a 404; an address whose collection cannot be read
- * gets the grid's honest not-found state.
+ * gets the grid's not-found state.
  */
 function resolveAddress(slug: string): Address | undefined {
   if (slug === GENESIS.slug) return QIMISYU_CONTRACTS.genesisCollection;

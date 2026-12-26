@@ -1,127 +1,111 @@
 <p align="center">
-  <img src="https://qimisyu.vercel.app/logo.svg" alt="QIMISYU sleeping origami cat logo" width="140" />
+  <img src="https://qimisyu.vercel.app/logo.svg" alt="QIMISYU logo" width="130" />
 </p>
 
 # QIMISYU
 
-**The quantum-ready NFT marketplace on QMS.**
+NFT marketplace and launchpad on QMS Testnet.
 
-🌐 Live site: **https://qimisyu.vercel.app** (landing page; the app itself
-starts at **https://qimisyu.vercel.app/drops**)
+Live: https://qimisyu.vercel.app
 
-QIMISYU is an NFT marketplace and launchpad for **QMS Testnet**: launch your
-own collection, mint, list, buy and make offers — with token swap powered by
-the existing **QWAP** DEX, so liquidity is not fragmented into a second AMM.
+I built QIMISYU so creators on QMS have one place to launch a collection
+and collectors have one place to mint and trade it. You can schedule a
+drop, mint, list, buy, and make offers that are escrowed on-chain. Swap
+goes through the existing QWAP router instead of a separate AMM, so
+liquidity stays in one place.
 
-> **Testnet warning:** everything here runs on QMS Testnet. Test QMS and test
-> tokens have **no monetary value**. Never send real funds to testnet
-> addresses, and never share a seed phrase or private key — QIMISYU will
-> never ask for one. The contracts are unaudited testnet code.
->
-> **Honest positioning:** QMS consensus and finality are designed to be
-> post-quantum, so finalized trades and provenance are permanent. Wallet
-> accounts still use standard Ethereum (ECDSA) signatures today and upgrade
-> in a later QMS release. QIMISYU is therefore **quantum-ready** — it never
-> claims your wallet or NFTs are already quantum-proof.
+This is testnet software. Test QMS has no value, the contracts have not
+been audited, and nothing here should be used with real funds.
 
-## What's in the app
+## Features
 
-| Menu | What it does |
+- **Drops** — live and upcoming collections, read from the contracts.
+  A scheduled launch shows up in Upcoming Drops and opens by itself at
+  the time set on-chain.
+- **Launch** — deploy your own ERC-721 collection from your wallet.
+  Set supply, mint price, per-wallet limit, royalty, metadata URI and
+  launch time. The form checks your metadata before you deploy.
+- **Marketplace** — browse collections, check floor / offers / holders /
+  activity, then buy, list, cancel, or make an offer. Offers are held in
+  escrow by the marketplace contract until they are accepted or cancelled.
+- **Swap** — QMS to test USDC/USDT and back, routed through QWAP with
+  quotes, price impact and slippage settings. There is no token faucet;
+  test tokens come from swapping.
+- **Profile** — claim a username and avatar on-chain. Public profiles
+  are at `/user/<name>` and do not show wallet addresses.
+- **Login** — email, Google, or an external wallet through Privy.
+  People without a wallet get an embedded one on QMS Testnet.
+
+Marketplace fee is 2%, plus whatever royalty the creator set (max 20%).
+Both are shown before you confirm a transaction.
+
+## Collections
+
+- **Qimisyu Genesis** — the first collection, 0.5 QMS mint.
+- **Coobee Origami Cats** — 505 unique sleeping origami cats. Images are
+  on IPFS; the metadata JSON is served by this app.
+
+## Contracts (QMS Testnet, chain ID 19480)
+
+All source code is verified on QMSScan.
+
+| Contract | Address |
 | --- | --- |
-| **Drops** | Live and upcoming drops, read from the contracts (mint price, minted/supply, floor, top offer). A collection with a future on-chain launch schedule appears in Upcoming Drops automatically and moves to Live when its time arrives. Empty states are shown honestly, never filled with invented numbers. |
-| **Launchpad** | The Qimisyu Genesis drop: mint (0.5 QMS, supply 1,000, max 5 per wallet, public phase). |
-| **Launch** | Deploy your own ERC-721 collection from your wallet — name, symbol, supply, mint price, per-wallet limit, royalty (max 20%), metadata base URI, and launch timing: open now, schedule a date/time (listed in Upcoming Drops, mint opens automatically), or keep closed. The schedule can be changed later in the Launch dashboard. |
-| **Marketplace** | Browse collections; each collection page has Explore / Items / Offers / Holders / Traits / Activity / Analytics, with floor, top offer and volume read live on-chain. Buy, list, cancel, and escrowed on-chain offers (make / cancel / accept). |
-| **Swap** | QMS ↔ test USDC/USDT through the QWAP router, with quotes, price impact, slippage control and exact-amount approvals. Test USDC/USDT are obtained by swapping — there is no token faucet. The **Get Test QMS** button links to the external QMS faucet for testnet gas. |
-| **Profile** | On-chain username + avatar, your owned/listed items and offers. Public profiles live at `/user/<name>` and never display a wallet address. The header bell shows notifications for your wallet. |
+| Genesis Collection | `0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e` |
+| Marketplace | `0x566d3b67BfFc8503E53EA849f971c08f30C2f314` |
+| Profiles | `0x59a6b53869041f27949edddcdff281ea1e8e82b7` |
+| Registry | `0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB` |
+| Coobee Origami Cats | `0x6dC75cd46aE8dF4fF615748F13D0bc69f9A2c98B` |
 
-Marketplace fee is 2% plus the creator royalty (ERC-2981, capped at 20%);
-the remainder goes to the seller. Fees are shown before you confirm.
+Explorer: https://testnet.qmsscan.io
+RPC: `https://rpc.testnet.qms.finance`
+Faucet: https://faucet.testnet.qms.finance
 
-## Launching a collection (metadata on IPFS)
+## Launching your own collection
 
-1. Prepare a metadata folder: one JSON file per token, named `1.json`,
-   `2.json`, … Each file follows the usual shape:
-   `{"name": "...", "description": "...", "image": "ipfs://<CID>/1.png", "attributes": [{"trait_type": "...", "value": "..."}]}`
-2. Pin the images folder and the metadata folder to IPFS (any pinning
-   service). QIMISYU does not pin for you — if your pinning lapses, the
-   metadata stops resolving.
-3. In **Launch**, paste the metadata folder as the base URI:
-   `ipfs://<metadata-folder-CID>/` (an `https://` folder URI also works).
-   Token metadata is then read from `{baseURI}{tokenId}.json`, so
-   double-check the CID — a wrong folder means blank metadata.
-4. Set supply, mint price, per-wallet limit and royalty, choose the launch
-   timing (open now, a scheduled date/time for Upcoming Drops, or closed),
-   and confirm the deploy transaction. You own the collection contract;
-   mint proceeds and royalties are yours.
+1. Make one metadata JSON per token: `1.json`, `2.json`, and so on.
+   Each file needs `name`, `description`, `image` and `attributes`.
+2. Pin the images and the metadata folder to IPFS.
+3. In Launch, paste the metadata folder URI, for example
+   `ipfs://<folder CID>/`. The app reads `{baseURI}{tokenId}.json`.
+4. Fill in supply, price, per-wallet limit and royalty, pick a launch
+   time, and deploy. The contract belongs to your wallet, and mint
+   proceeds and royalties go to you.
 
-Metadata is read through the public `ipfs.io` gateway, so a cold CID can
-take a few seconds to appear the first time.
+Keep your IPFS pinning alive. If it lapses, your metadata stops loading.
 
-## Live contracts (QMS Testnet)
-
-| Contract | Address | Source on QMSScan |
-| --- | --- | --- |
-| Qimisyu Genesis Collection (QGEN) | [`0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e`](https://testnet.qmsscan.io/address/0xEbb6292fd1D7Ec3FB7301B42f8478B12D0202B4e#code) | Verified |
-| Qimisyu Marketplace | [`0x566d3b67BfFc8503E53EA849f971c08f30C2f314`](https://testnet.qmsscan.io/address/0x566d3b67BfFc8503E53EA849f971c08f30C2f314#code) | Verified |
-| Qimisyu Profiles (username + avatar) | [`0x59a6b53869041f27949edddcdff281ea1e8e82b7`](https://testnet.qmsscan.io/address/0x59a6b53869041f27949edddcdff281ea1e8e82b7#code) | Verification pending |
-| Qimisyu Registry (collection directory) | [`0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB`](https://testnet.qmsscan.io/address/0xE7515114fCA1d4f3EDeB65eE07EaA06699563ECB#code) | Verification pending |
-
-The Marketplace directory reads the registry, so collections launched by
-anyone become discoverable once their owner registers them. The registry
-contract is in `contracts/QimisyuRegistry.sol` and only ever lists a
-collection when its own owner registers it.
-
-Swap routes through QWAP (router
-[`0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1`](https://testnet.qmsscan.io/address/0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1#code)).
-Always verify contract addresses on QMSScan before minting or buying, and
-beware copycat collections with similar names.
-
-Network: QMS Testnet, chain ID **19480**, RPC
-`https://rpc.testnet.qms.finance`, explorer https://testnet.qmsscan.io,
-gas faucet https://faucet.testnet.qms.finance. Wallet connection uses
-Privy when `NEXT_PUBLIC_PRIVY_APP_ID` is set — email or Google login,
-an embedded EVM wallet created automatically for users without one, or
-an external wallet (MetaMask / Rabby / Coinbase / WalletConnect) — all
-on QMS Testnet. Without an App ID the app falls back to a minimal
-injected-wallet (EIP-1193) integration — MetaMask / Rabby / OKX — with
-one-click add/switch to QMS Testnet.
-
-## Run locally
+## Run it locally
 
 ```bash
 npm install
-npm run dev                  # http://localhost:3000
+npm run dev
 ```
 
-No environment variables are required: the app reads the live testnet
-contracts by default and the Turnstile entry check stays off locally.
-Copy `.env.example` to `.env.local` only to override contract addresses,
-the RPC, the site URL, or to test Turnstile with your own keys.
+No env vars needed for local development — the app points at the live
+testnet contracts by default. See `.env.example` if you want to override
+addresses or test the Turnstile check with your own keys.
 
 ```bash
-npm run check            # TypeScript check (tsc --noEmit)
+npm run check            # typecheck
 npm run build            # production build
-npm start                # serve the production build
-npm run hardhat:compile  # compile contracts with Hardhat
+npm run hardhat:compile  # compile the contracts
 ```
 
-Stack: Next.js 16, React 19, viem 2, Hardhat 3 for contract work. Solidity
-contracts in `contracts/` have no external dependencies (no OpenZeppelin).
-Publishing steps for the maintainer are in [PUBLISHING.md](PUBLISHING.md).
+Built with Next.js, React, viem and Hardhat. The Solidity contracts in
+`contracts/` have no external dependencies.
 
-## Honest limitations
+## Known limitations
 
-- **No indexer yet.** Activity, holders, offers and notifications are
-  assembled in the browser from contract reads and QMSScan (Blockscout)
-  log pages, capped at 20 pages per contract. Very old history can fall
-  off the end of that window, and pages can be slow while logs load.
-- **Notifications poll.** The bell refreshes about once a minute while
-  the app is open (and on open). There is no push when the app is closed.
-- **Metadata depends on IPFS pinning + a public gateway.** Unpinned or
-  cold CIDs load slowly or not at all; the UI shows a placeholder rather
-  than inventing art or traits.
-- **Registry not live yet** (see above), so collection discovery is
-  limited until it is deployed and creators register.
-- **Unaudited testnet code.** A mainnet launch would need an independent
-  audit, an indexer, and a metadata pinning setup.
+- There is no indexer yet. Activity, holders and offers are assembled in
+  the browser from contract reads and QMSScan logs, so very old history
+  can fall outside the window the app reads.
+- Notifications poll while the app is open. No push when it is closed.
+- Metadata depends on IPFS pinning and public gateways, so a cold CID
+  can be slow the first time it loads.
+- QMS finality is designed to be post-quantum, but wallet signatures are
+  still standard ECDSA today. That is why QIMISYU calls itself
+  quantum-ready rather than quantum-proof.
+
+## License
+
+MIT

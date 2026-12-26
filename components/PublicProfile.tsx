@@ -97,7 +97,7 @@ export interface OwnedCollectionsState {
 
 /**
  * Owned items across all collections: balanceOf +
- * tokenOfOwnerByIndex per collection, capped honestly, with metadata
+ * tokenOfOwnerByIndex per collection, capped, with metadata
  * art/names where the collection has a baseURI.
  */
 export function useOwnedCollections(
@@ -393,7 +393,7 @@ export function OwnedItemCard({
   const token = stats
     ?.get(item.collection.address.toLowerCase())
     ?.byToken.get(String(item.tokenId));
-  // Stats loaded but this token/collection absent = honestly not
+  // Stats loaded but this token/collection absent = not
   // listed, never "Loading…" forever.
   const priceLine = statsLoading
     ? "Loading…"

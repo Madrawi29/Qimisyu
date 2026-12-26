@@ -4,7 +4,7 @@
  * Avatar + name for a wallet address, resolved from the on-chain
  * QimisyuProfiles registry.
  *
- * Mad's display rule: addresses are never shown. A user who set a name
+ * addresses are never shown. A user who set a name
  * is shown by name (linking to /user/<name>); without a name they read
  * "Collector" (or `fallbackLabel`, e.g. "Profile" in the header chip).
  * The connected wallet without a name reads "You" unless disabled with

@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 // Privy login logo (dashboard asks for a PNG URL, 180x90 / 2:1).
 // Rendered at 360x180 for sharpness on retina displays.
-// Origami sleeping cat (variant 4, chosen by Mad); shapes match public/logo.svg.
+// Origami sleeping cat; shapes match public/logo.svg.
 // Transparent background so it blends into Privy's light login modal.
 export function GET() {
   return new ImageResponse(

@@ -15,7 +15,7 @@ function siteOrigin(): string {
 /**
  * Static public routes only. Collection and profile pages are dynamic
  * (registry / on-chain names) and are discovered through links until
- * there is an indexer to enumerate them honestly.
+ * there is an indexer to enumerate them.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const origin = siteOrigin();
